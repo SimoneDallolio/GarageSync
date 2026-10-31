@@ -1,0 +1,21 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+
+# Node.js / Frontend
+node_modules/
+dist/
+.npm
+
+# Variabili d'ambiente e dati locali
+.env
+.env.local
+postgres_data/
+
+# IDE e Sistema Operativo
+.vscode/
+.idea/
+.DS_Store
