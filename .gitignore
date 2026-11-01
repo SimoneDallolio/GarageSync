@@ -13,7 +13,16 @@ dist/
 # Variabili d'ambiente e dati locali
 .env
 .env.local
+.env.*
+!.env.example
 postgres_data/
+*.log
+coverage/
+.coverage
+
+# Docker e file temporanei
+*.pid
+*.swp
 
 # IDE e Sistema Operativo
 .vscode/

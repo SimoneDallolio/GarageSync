@@ -1,0 +1,1 @@
+"""Modelli ORM di GarageSync."""

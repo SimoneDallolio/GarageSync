@@ -1,0 +1,45 @@
+services:
+  # Service 1: Database PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: garagesync_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: abcd1234
+      POSTGRES_DB: garagesync_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Service 2: Backend FastAPI
+  backend:
+    build: ./backend
+    container_name: garagesync_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:abcd1234@db:5432/garagesync_db
+    volumes:
+      - ./backend:/app  # Permette il live-reload quando modifichi il codice
+    depends_on:
+      - db
+
+  # Service 3: Interfaccia Grafica DB (pgAdmin)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: garagesync_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@garagesync.com
+      PGADMIN_DEFAULT_PASSWORD: adminpassword
+      PGADMIN_DISABLE_CLI: "true"
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:

@@ -1,0 +1,104 @@
+"""Modelli SQLAlchemy e relazioni del dominio GarageSync."""
+
+import enum
+from datetime import datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import relationship
+
+from app.db.session import Base
+
+
+class GroupRole(str, enum.Enum):
+    """Ruoli disponibili per un membro di un gruppo."""
+
+    ADMIN = "ADMIN"
+    MEMBER = "MEMBER"
+    VIEWER = "VIEWER"
+
+
+class GroupMember(Base):
+    """Associazione utente-gruppo, con ruolo e permessi granulari."""
+
+    __tablename__ = "group_members"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    role = Column(Enum(GroupRole, name="group_role"), default=GroupRole.MEMBER, nullable=False)
+    can_add_vehicle = Column(Boolean, default=False, nullable=False)
+    can_remove_vehicle = Column(Boolean, default=False, nullable=False)
+    
+    notify_on_booking = Column(Boolean, default=True) # PRESPOSIZIONE FUTURA: Preferenze per notifiche via Email/API
+
+    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User", back_populates="group_associations")
+    group = relationship("Group", back_populates="member_associations")
+
+
+class User(Base):
+    """Utente registrato nella piattaforma."""
+
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    full_name = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    personal_vehicles = relationship("Vehicle", back_populates="owner")
+    group_associations = relationship(
+        "GroupMember", back_populates="user", cascade="all, delete-orphan"
+    )
+    bookings = relationship("Booking", back_populates="user", cascade="all, delete-orphan")
+
+
+class Group(Base):
+    """Gruppo collaborativo identificato da un codice di invito univoco."""
+
+    __tablename__ = "groups"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    invite_code = Column(String(64), unique=True, index=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    member_associations = relationship(
+        "GroupMember", back_populates="group", cascade="all, delete-orphan"
+    )
+    vehicles = relationship("Vehicle", back_populates="group", cascade="all, delete-orphan")
+
+
+class Vehicle(Base):
+    """Veicolo personale oppure condiviso con un gruppo."""
+
+    __tablename__ = "vehicles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    brand = Column(String(100), nullable=False)
+    model = Column(String(120), nullable=False)
+    license_plate = Column(String(20), unique=True, index=True, nullable=False)
+    notes = Column(Text, nullable=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=True)
+
+    owner = relationship("User", back_populates="personal_vehicles")
+    group = relationship("Group", back_populates="vehicles")
+    bookings = relationship("Booking", back_populates="vehicle", cascade="all, delete-orphan")
+
+
+class Booking(Base):
+    """Intervallo di prenotazione di un veicolo da parte di un utente."""
+
+    __tablename__ = "bookings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    start_time = Column(DateTime, nullable=False)
+    end_time = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    vehicle = relationship("Vehicle", back_populates="bookings")
+    user = relationship("User", back_populates="bookings")
