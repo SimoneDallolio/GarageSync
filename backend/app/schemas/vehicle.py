@@ -1,0 +1,50 @@
+"""Schemi Pydantic per validare le richieste e risposte dei veicoli."""
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def normalize_license_plate(value: str | None) -> str | None:
+    """Normalizza una targa per rendere affidabile il controllo di unicità."""
+    if value is None:
+        return None
+    normalized = value.strip().upper().replace(" ", "")
+    if not normalized:
+        raise ValueError("La targa non può essere vuota.")
+    return normalized
+
+
+class VehicleCreate(BaseModel):
+    """Dati richiesti per registrare un veicolo personale o di gruppo."""
+
+    brand: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=120)
+    license_plate: str = Field(min_length=1, max_length=20)
+    notes: str | None = None
+    group_id: int | None = None
+
+    _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
+
+
+class VehicleUpdate(BaseModel):
+    """Campi aggiornabili di un veicolo; tutti sono opzionali."""
+
+    brand: str | None = Field(default=None, min_length=1, max_length=100)
+    model: str | None = Field(default=None, min_length=1, max_length=120)
+    license_plate: str | None = Field(default=None, min_length=1, max_length=20)
+    notes: str | None = None
+
+    _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
+
+
+class VehicleOut(BaseModel):
+    """Dati pubblici di un veicolo, senza informazioni riservate aggiuntive."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    brand: str
+    model: str
+    license_plate: str
+    notes: str | None
+    owner_id: int | None
+    group_id: int | None

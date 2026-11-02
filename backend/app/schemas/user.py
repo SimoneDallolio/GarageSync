@@ -1,0 +1,42 @@
+"""Schemi Pydantic relativi agli utenti e all'autenticazione."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+def validate_bcrypt_password_length(password: str) -> str:
+    """Rifiuta password oltre il limite tecnico bcrypt di 72 byte UTF-8."""
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("La password non può superare 72 byte UTF-8.")
+    return password
+
+
+class UserCreate(BaseModel):
+    """Payload necessario per registrare un nuovo utente."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(min_length=1, max_length=255)
+
+    _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
+
+
+class UserLogin(BaseModel):
+    """Credenziali inviate per l'accesso."""
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+    _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
+
+
+class UserOut(BaseModel):
+    """Rappresentazione pubblica di un utente, senza password."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    full_name: str
+    created_at: datetime

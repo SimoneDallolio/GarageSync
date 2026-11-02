@@ -28,6 +28,138 @@ Questo documento illustra le motivazioni tecniche alla base dell'architettura sc
 
 ## 2. Sicurezza e Gestione delle Sessioni
 
-* **Autenticazione via Cookie HttpOnly:** I token JWT non vengono memorizzati nel `localStorage` del browser (vulnerabile ad attacchi XSS), ma inviati dal server tramite Cookie con flag `HttpOnly`, `Secure` e `SameSite=Lax`.
+* **Autenticazione via Cookie HttpOnly:** I token JWT non vengono memorizzati nel `localStorage` del browser (vulnerabile ad attacchi XSS), ma inviati dal server tramite Cookie con flag `HttpOnly` e `SameSite=Lax`. In produzione il cookie deve inoltre usare `Secure=True`, quindi essere trasmesso esclusivamente via HTTPS.
 * **Persistenza al Refresh:** All'avvio dell'app React, una richiesta automatica a `/api/v1/auth/me` valida il cookie della sessione mantenendo l'utente autenticato senza richiedere nuovamente le credenziali.
 * **Controllo Ruoli e Permessi (RBAC):** La verifica dei permessi per le operazioni nei gruppi (aggiunta/eliminazione veicoli) è applicata direttamente nei middleware/dependencies di FastAPI.
+
+---
+
+## 3. Schema delle API REST
+
+L'API è esposta da FastAPI all'indirizzo `http://localhost:8000`. La documentazione interattiva generata automaticamente è disponibile in Swagger UI: `http://localhost:8000/docs`.
+
+Gli endpoint della prima versione usano il prefisso comune `/api/v1`. I payload sono in JSON e le risposte rispettano i modelli Pydantic definiti dal backend.
+
+### Schema generale delle richieste
+
+```text
+React / client HTTP
+        |
+        | richiesta JSON + credentials: "include"
+        v
+FastAPI router (/api/v1/...)
+        |
+        +--> validazione Pydantic
+        |
+        +--> dependency get_db() ---> PostgreSQL
+        |
+        +--> get_current_user() ---> JWT nel cookie / header
+        v
+Risposta JSON + eventuale Set-Cookie HttpOnly
+```
+
+### API di sistema
+
+| Metodo | Endpoint | Autenticazione | Cosa fa | Risposta principale |
+| --- | --- | --- | --- | --- |
+| `GET` | `/` | No | Reindirizza alla documentazione Swagger. | Redirect `307` verso `/docs` |
+| `GET` | `/health` | No | Verifica che il servizio FastAPI sia in esecuzione. | `200` — `{ "status": "ok" }` |
+| `GET` | `/docs` | No | Espone Swagger UI per provare e consultare le API. | `200` — pagina HTML |
+
+### API di autenticazione
+
+| Metodo | Endpoint | Auth | Cosa fa | Esiti |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | No | Crea un account, dopo aver verificato che l'email non sia già registrata. La password viene salvata solo come hash bcrypt. | `201`, `400`, `422` |
+| `POST` | `/api/v1/auth/login` | No | Verifica email e password. Se valide, genera un JWT e lo invia nel cookie `access_token`. | `200`, `401`, `422` |
+| `POST` | `/api/v1/auth/logout` | No | Elimina il cookie `access_token` dal browser, terminando la sessione locale. | `200` |
+| `GET` | `/api/v1/auth/me` | Sì | Legge e verifica il JWT, quindi restituisce il profilo dell'utente autenticato. | `200`, `401` |
+
+#### Registrazione — `POST /api/v1/auth/register`
+
+**Payload richiesto**
+
+```json
+{
+  "email": "mario.rossi@example.com",
+  "password": "una-password-di-almeno-8-caratteri",
+  "full_name": "Mario Rossi"
+}
+```
+
+**Risposta `201 Created`**
+
+```json
+{
+  "id": 1,
+  "email": "mario.rossi@example.com",
+  "full_name": "Mario Rossi",
+  "created_at": "2026-11-01T19:00:00"
+}
+```
+
+Se l'email esiste già, il server restituisce `400 Bad Request`. Un payload non valido (ad esempio email errata o password troppo breve) produce `422 Unprocessable Entity`.
+
+#### Login — `POST /api/v1/auth/login`
+
+**Payload richiesto**
+
+```json
+{
+  "email": "mario.rossi@example.com",
+  "password": "una-password-di-almeno-8-caratteri"
+}
+```
+
+**Risposta `200 OK`**
+
+```json
+{
+  "message": "Accesso effettuato con successo.",
+  "user_id": 1
+}
+```
+
+Inoltre FastAPI invia l'header `Set-Cookie` con `access_token=Bearer <JWT>`, `HttpOnly` e `SameSite=Lax`. Il token non è incluso nel corpo JSON e non deve essere salvato dal frontend in `localStorage`.
+
+#### Utente corrente — `GET /api/v1/auth/me`
+
+Non richiede un body. Il browser invia automaticamente il cookie quando il client HTTP usa `credentials: "include"`; per test tecnici è accettato anche l'header:
+
+```text
+Authorization: Bearer <JWT>
+```
+
+**Risposta `200 OK`**
+
+```json
+{
+  "id": 1,
+  "email": "mario.rossi@example.com",
+  "full_name": "Mario Rossi",
+  "created_at": "2026-11-01T19:00:00"
+}
+```
+
+In assenza di token, con token scaduto, firma non valida o utente non più esistente, la risposta è `401 Unauthorized`.
+
+### Flusso della sessione
+
+```text
+1. Registrazione
+   Client -- POST /auth/register --> API -- hash bcrypt --> users
+
+2. Login
+   Client -- POST /auth/login --> API -- verifica hash --> users
+   Client <-- Set-Cookie: access_token=Bearer JWT -- API
+
+3. Richiesta protetta / ripristino dopo refresh
+   Client -- GET /auth/me + cookie --> API -- verifica JWT --> users
+   Client <-- UserOut ------------------ API
+
+4. Logout
+   Client -- POST /auth/logout --> API
+   Client <-- Set-Cookie che elimina access_token -- API
+```
+
+Il JWT contiene l'identificativo dell'utente nel claim `sub`, ha firma `HS256` e una durata configurabile tramite `ACCESS_TOKEN_EXPIRE_MINUTES` (60 minuti per impostazione predefinita). La chiave di firma è fornita dalla variabile d'ambiente `SECRET_KEY` e deve essere impostata con un valore lungo e segreto prima della distribuzione in produzione.

@@ -1,0 +1,89 @@
+"""Utility di sicurezza per password, JWT e autenticazione delle richieste."""
+
+import os
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Any
+
+import jwt
+from fastapi import Cookie, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import InvalidTokenError
+from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.models.domain import User
+
+
+# In produzione SECRET_KEY deve provenire da un secret manager o da un file .env non tracciato.
+SECRET_KEY = os.getenv("SECRET_KEY", "change-this-secret-key-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+
+# Il contesto centralizza algoritmo e futuri aggiornamenti degli hash password.
+password_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# auto_error=False permette di controllare manualmente cookie e header nello stesso flusso.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+credentials_exception = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Credenziali non valide o sessione scaduta.",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+
+
+def hash_password(password: str) -> str:
+    """Restituisce l'hash bcrypt di una password in chiaro."""
+    return password_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verifica una password in chiaro rispetto al suo hash bcrypt."""
+    return password_context.verify(plain_password, hashed_password)
+
+
+def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
+    """Crea un JWT firmato con una data di scadenza."""
+    # Copia il dizionario per non modificare il payload passato dal chiamante.
+    payload = data.copy()
+    expiration = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    payload.update({"exp": expiration})
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def _extract_token(
+    access_token: str | None,
+    credentials: HTTPAuthorizationCredentials | None,
+) -> str | None:
+    """Legge il token dal cookie HttpOnly oppure dall'header Authorization."""
+    # Il cookie è il canale normale per il browser; l'header è utile per Swagger e test API.
+    if access_token:
+        return access_token.removeprefix("Bearer ").strip()
+    return credentials.credentials if credentials else None
+
+
+def get_current_user(
+    db: Annotated[Session, Depends(get_db)],
+    access_token: Annotated[str | None, Cookie()] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None,
+) -> User:
+    """Restituisce l'utente autenticato, oppure una risposta HTTP 401."""
+    token = _extract_token(access_token, credentials)
+    if not token:
+        raise credentials_exception
+
+    try:
+        # Il token è valido solo se firma, algoritmo e data di scadenza coincidono.
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        subject = payload.get("sub")
+        user_id = int(subject)
+    except (InvalidTokenError, TypeError, ValueError):
+        raise credentials_exception from None
+
+    # Il controllo sul DB gestisce account cancellati dopo l'emissione del token.
+    user = db.get(User, user_id)
+    if user is None:
+        raise credentials_exception
+    return user

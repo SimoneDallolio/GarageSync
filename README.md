@@ -6,9 +6,11 @@ GarageSync è una piattaforma web per la gestione di veicoli personali e di grup
 
 L'ambiente di sviluppo è composto da servizi Docker collegati sulla stessa rete:
 
-- **FastAPI**: espone l'API REST e usa SQLAlchemy per l'accesso ai dati.
+- **FastAPI**: espone l'API REST versionata e usa SQLAlchemy per l'accesso ai dati.
 - **PostgreSQL 15**: conserva utenti, gruppi, veicoli e prenotazioni in un volume Docker persistente.
 - **pgAdmin 4**: interfaccia web per amministrare e ispezionare PostgreSQL.
+- **Docker Compose**: orchestra backend, database e pgAdmin nell'ambiente locale.
+- **Logging centralizzato**: richieste HTTP, risposte, eccezioni e query SQLAlchemy sono scritte in `backend/app/logs/app.log`, con rotazione automatica dei file.
 
 Il frontend React/Vite verrà collegato all'API FastAPI. Le credenziali e la stringa di connessione tra backend e database sono gestite dalle variabili d'ambiente del file `docker-compose.yml`; non vanno inserite nel codice client.
 
@@ -58,3 +60,59 @@ users 1 ───< group_members >─── 1 groups
 - `group_members`: tabella pivot tra utenti e gruppi con ruolo e permessi sui veicoli.
 - `vehicles`: veicoli personali (`owner_id`) o assegnati a un gruppo (`group_id`).
 - `bookings`: intervalli temporali di prenotazione di un veicolo effettuati da un utente.
+
+## API RESTful
+
+Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/provabili in [Swagger UI](http://localhost:8000/docs). Le rotte protette richiedono il cookie di sessione; dal frontend le richieste devono usare `credentials: "include"`.
+
+### Auth — `/api/v1/auth`
+
+| Metodo | Rotta | Descrizione |
+| --- | --- | --- |
+| `POST` | `/register` | Crea un nuovo account con password cifrata bcrypt. |
+| `POST` | `/login` | Verifica le credenziali e imposta il cookie JWT HttpOnly. |
+| `POST` | `/logout` | Elimina il cookie di sessione dal browser. |
+| `GET` | `/me` | Restituisce il profilo dell'utente autenticato. |
+
+### Groups — `/api/v1/groups`
+
+| Metodo | Rotta | Descrizione |
+| --- | --- | --- |
+| `POST` | `/` | Crea un gruppo e assegna al creatore il ruolo ADMIN. |
+| `GET` | `/` | Elenca i gruppi di cui l'utente è membro. |
+| `POST` | `/join` | Entra in un gruppo tramite codice di invito. |
+| `GET` | `/{group_id}` | Restituisce dettagli e membri di un gruppo accessibile. |
+| `PATCH` | `/{group_id}/members/{user_id}` | Modifica ruolo e permessi di un membro; solo ADMIN. |
+| `DELETE` | `/{group_id}/members/{user_id}` | Rimuove un membro; ADMIN oppure uscita autonoma. |
+
+### Vehicles — `/api/v1/vehicles`
+
+| Metodo | Rotta | Descrizione |
+| --- | --- | --- |
+| `POST` | `/` | Crea un veicolo personale o di gruppo, con verifica permessi. |
+| `GET` | `/` | Elenca veicoli personali e dei gruppi accessibili. |
+| `GET` | `/{vehicle_id}` | Restituisce un veicolo accessibile. |
+| `PUT` | `/{vehicle_id}` | Modifica un veicolo; proprietario o ADMIN del gruppo. |
+| `DELETE` | `/{vehicle_id}` | Elimina un veicolo; proprietario, ADMIN o membro autorizzato. |
+
+### Bookings — `/api/v1/bookings`
+
+| Metodo | Rotta | Descrizione |
+| --- | --- | --- |
+| `POST` | `/` | Crea una prenotazione futura su un veicolo accessibile. |
+| `GET` | `/` | Restituisce il calendario personale e dei gruppi; accetta `start_date` e `end_date`. |
+| `GET` | `/vehicle/{vehicle_id}` | Restituisce il calendario di un veicolo accessibile. |
+| `DELETE` | `/{booking_id}` | Elimina la propria prenotazione o quella di un gruppo, se ADMIN. |
+
+## Funzionalità chiave
+
+- **Sessione sicura:** dopo il login il backend invia un JWT firmato nel cookie `access_token` con flag `HttpOnly` e `SameSite=Lax`. Il token non viene salvato in `localStorage`; `/api/v1/auth/me` permette di ripristinare la sessione dopo un refresh.
+- **Ruoli e permessi:** ogni associazione utente-gruppo ha un ruolo (`ADMIN`, `MEMBER`, `VIEWER`) e permessi granulari per aggiungere, rimuovere veicoli e ricevere notifiche. Gli ADMIN gestiscono membri e ruoli.
+- **Prenotazioni anti-sovrapposizione:** prima del salvataggio il backend rifiuta un intervallo che si sovrappone a una prenotazione esistente dello stesso veicolo: `start < end_esistente` e `end > start_esistente`.
+
+## Roadmap
+
+- Integrazione Gmail API per notifiche relative a prenotazioni e attività dei gruppi.
+- OpenStreetMap e Leaflet per geolocalizzazione e visualizzazione dei veicoli.
+- Integrazione Google Calendar ed export iCalendar (`.ics`).
+- Sviluppo del frontend React/Vite con dashboard, calendario e gestione gruppi.

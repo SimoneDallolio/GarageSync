@@ -17,6 +17,7 @@ dist/
 !.env.example
 postgres_data/
 *.log
+backend/app/logs/
 coverage/
 .coverage
 
