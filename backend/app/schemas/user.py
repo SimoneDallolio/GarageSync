@@ -31,6 +31,26 @@ class UserLogin(BaseModel):
     _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
 
 
+class UserUpdate(BaseModel):
+    """Campi aggiornabili dall'utente autenticato nel proprio profilo."""
+
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+    _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str | None) -> str | None:
+        """Rimuove spazi esterni e impedisce nomi formati solo da spazi."""
+        if value is None:
+            return value
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Il nome completo non può essere vuoto.")
+        return normalized
+
+
 class UserOut(BaseModel):
     """Rappresentazione pubblica di un utente, senza password."""
 

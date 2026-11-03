@@ -42,16 +42,11 @@ def setup_logging() -> logging.Logger:
         file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
         app_logger.addHandler(file_handler)
 
-    # Le query SQLAlchemy vengono inviate allo stesso file per facilitare il debug DB.
+    # Le query SQL sono molto verbose: gli errori DB emergono già dai traceback
+    # delle richieste fallite, quindi non vengono scritte nel log operativo.
     sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
-    sqlalchemy_logger.setLevel(logging.INFO)
-    sqlalchemy_logger.propagate = False
-    has_sql_file_handler = any(
-        isinstance(handler, RotatingFileHandler)
-        and Path(handler.baseFilename).resolve() == LOG_FILE.resolve()
-        for handler in sqlalchemy_logger.handlers
-    )
-    if not has_sql_file_handler:
-        sqlalchemy_logger.addHandler(file_handler)
+    sqlalchemy_logger.setLevel(logging.WARNING)
+    sqlalchemy_logger.handlers.clear()
+    sqlalchemy_logger.propagate = True
 
     return app_logger

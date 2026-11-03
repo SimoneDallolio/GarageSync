@@ -16,7 +16,7 @@ from app.core.security import (
 )
 from app.db.session import get_db
 from app.models.domain import User
-from app.schemas.user import UserCreate, UserLogin, UserOut
+from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -104,4 +104,26 @@ def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) 
     Risponde con 200 se il cookie/header contiene un token valido, altrimenti
     con 401. Richiede autenticazione tramite `get_current_user`.
     """
+    return current_user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_current_user(
+    payload: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Aggiorna nome e/o password dell'utente associato al JWT corrente.
+
+    Risponde con 200 se il profilo viene aggiornato, 401 senza sessione valida e
+    422 per payload non conforme. L'email resta immutabile in questa versione.
+    """
+    updates = payload.model_dump(exclude_unset=True)
+    if "full_name" in updates:
+        current_user.full_name = updates["full_name"]
+    if "password" in updates:
+        current_user.hashed_password = hash_password(updates["password"])
+
+    db.commit()
+    db.refresh(current_user)
     return current_user

@@ -27,7 +27,19 @@ services:
     depends_on:
       - db
 
-  # Service 3: Interfaccia Grafica DB (pgAdmin)
+  # Service 3: Frontend React/Vite
+  frontend:
+    build: ./frontend
+    container_name: garagesync_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+  # Service 4: Interfaccia Grafica DB (pgAdmin)
   pgadmin:
     image: dpage/pgadmin4
     container_name: garagesync_pgadmin

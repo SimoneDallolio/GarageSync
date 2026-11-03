@@ -9,8 +9,9 @@ L'ambiente di sviluppo è composto da servizi Docker collegati sulla stessa rete
 - **FastAPI**: espone l'API REST versionata e usa SQLAlchemy per l'accesso ai dati.
 - **PostgreSQL 15**: conserva utenti, gruppi, veicoli e prenotazioni in un volume Docker persistente.
 - **pgAdmin 4**: interfaccia web per amministrare e ispezionare PostgreSQL.
-- **Docker Compose**: orchestra backend, database e pgAdmin nell'ambiente locale.
-- **Logging centralizzato**: richieste HTTP, risposte, eccezioni e query SQLAlchemy sono scritte in `backend/app/logs/app.log`, con rotazione automatica dei file.
+- **Frontend React + Vite + Tailwind CSS**: interfaccia mobile-first per autenticazione, Home, gruppi, veicoli e profilo; Axios invia i cookie con `withCredentials`.
+- **Docker Compose**: orchestra frontend, backend, database e pgAdmin nell'ambiente locale.
+- **Logging centralizzato**: risultati delle richieste HTTP ed eccezioni inattese sono scritti in `backend/app/logs/app.log`, con rotazione automatica dei file.
 
 Il frontend React/Vite verrà collegato all'API FastAPI. Le credenziali e la stringa di connessione tra backend e database sono gestite dalle variabili d'ambiente del file `docker-compose.yml`; non vanno inserite nel codice client.
 
@@ -42,6 +43,7 @@ docker compose down
 | --- | --- |
 | Backend FastAPI | [http://localhost:8000](http://localhost:8000) |
 | Swagger UI | [http://localhost:8000/docs](http://localhost:8000/docs) |
+| Frontend React/Vite | [http://localhost:5173](http://localhost:5173) |
 | Database PostgreSQL | `localhost:5432` |
 | pgAdmin 4 | [http://localhost:8080](http://localhost:8080) oppure [http://127.0.0.1:8080](http://127.0.0.1:8080) |
 
@@ -73,6 +75,7 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 | `POST` | `/login` | Verifica le credenziali e imposta il cookie JWT HttpOnly. |
 | `POST` | `/logout` | Elimina il cookie di sessione dal browser. |
 | `GET` | `/me` | Restituisce il profilo dell'utente autenticato. |
+| `PATCH` | `/me` | Aggiorna nome completo e, facoltativamente, password dell'utente autenticato. |
 
 ### Groups — `/api/v1/groups`
 
@@ -107,6 +110,7 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 ## Funzionalità chiave
 
 - **Sessione sicura:** dopo il login il backend invia un JWT firmato nel cookie `access_token` con flag `HttpOnly` e `SameSite=Lax`. Il token non viene salvato in `localStorage`; `/api/v1/auth/me` permette di ripristinare la sessione dopo un refresh.
+- **Frontend mobile-first:** la Home carica gruppi e veicoli tramite API, permette di crearli dalle modali e si adatta agli schermi più grandi; il Profilo gestisce nome, password e logout dalla bottom navigation.
 - **Ruoli e permessi:** ogni associazione utente-gruppo ha un ruolo (`ADMIN`, `MEMBER`, `VIEWER`) e permessi granulari per aggiungere, rimuovere veicoli e ricevere notifiche. Gli ADMIN gestiscono membri e ruoli.
 - **Prenotazioni anti-sovrapposizione:** prima del salvataggio il backend rifiuta un intervallo che si sovrappone a una prenotazione esistente dello stesso veicolo: `start < end_esistente` e `end > start_esistente`.
 
@@ -115,4 +119,4 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 - Integrazione Gmail API per notifiche relative a prenotazioni e attività dei gruppi.
 - OpenStreetMap e Leaflet per geolocalizzazione e visualizzazione dei veicoli.
 - Integrazione Google Calendar ed export iCalendar (`.ics`).
-- Sviluppo del frontend React/Vite con dashboard, calendario e gestione gruppi.
+- Collegamento delle viste Calendario, Gruppi e Veicoli ai relativi endpoint completi.

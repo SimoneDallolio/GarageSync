@@ -44,15 +44,9 @@ app.add_middleware(
 
 @app.middleware("http")
 async def log_http_request(request: Request, call_next) -> Response:
-    """Registra richiesta, esito e durata; conserva il traceback per errori inattesi."""
+    """Registra un solo riepilogo per API e il traceback per errori imprevisti."""
     started_at = perf_counter()
     client_ip = request.client.host if request.client else "unknown"
-    logger.info(
-        "Richiesta ricevuta | method=%s url=%s client_ip=%s",
-        request.method,
-        request.url.path,
-        client_ip,
-    )
 
     try:
         response = await call_next(request)
@@ -71,11 +65,11 @@ async def log_http_request(request: Request, call_next) -> Response:
     elapsed_ms = (perf_counter() - started_at) * 1_000
     log_method = logger.error if response.status_code >= 500 else logger.info
     log_method(
-        "Risposta inviata | status=%s duration_ms=%.2f method=%s url=%s client_ip=%s",
-        response.status_code,
-        elapsed_ms,
+        "%s %s -> %s | %.2f ms | client=%s",
         request.method,
         request.url.path,
+        response.status_code,
+        elapsed_ms,
         client_ip,
     )
     return response

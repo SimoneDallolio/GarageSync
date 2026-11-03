@@ -24,6 +24,11 @@ Questo documento illustra le motivazioni tecniche alla base dell'architettura sc
   * Con React, l'interfaccia aggiorna solo i componenti necessari in tempo reale tramite chiamate JSON asincrone (`fetch`/`axios`).
   * Con Jinja2, la logica di presentazione e quella di backend si sovrappongono. Con React, la logica di business risiede al 100% nel backend via API RESTful.
 
+### Frontend mobile-first e comunicazione API
+* **Interfaccia:** React usa componenti separati per autenticazione, Home e Profilo; Tailwind applica una palette derivata dal logo (`garage.primary`, `garage.accent`, `garage.accentDark`, `garage.background`).
+* **Sessione browser:** Axios è configurato con `withCredentials: true`. Il JWT rimane nel cookie `HttpOnly`, quindi JavaScript non può leggerlo; il frontend recupera l'utente tramite `GET /api/v1/auth/me`.
+* **Navigazione:** la dashboard usa una bottom navigation fissa con viste Home e Profilo. Il contenuto ha padding inferiore per non venire coperto dalla barra.
+
 ---
 
 ## 2. Sicurezza e Gestione delle Sessioni
@@ -74,6 +79,7 @@ Risposta JSON + eventuale Set-Cookie HttpOnly
 | `POST` | `/api/v1/auth/login` | No | Verifica email e password. Se valide, genera un JWT e lo invia nel cookie `access_token`. | `200`, `401`, `422` |
 | `POST` | `/api/v1/auth/logout` | No | Elimina il cookie `access_token` dal browser, terminando la sessione locale. | `200` |
 | `GET` | `/api/v1/auth/me` | Sì | Legge e verifica il JWT, quindi restituisce il profilo dell'utente autenticato. | `200`, `401` |
+| `PATCH` | `/api/v1/auth/me` | Sì | Aggiorna `full_name` e/o password dell'utente autenticato; l'email rimane immutabile. | `200`, `401`, `422` |
 
 #### Registrazione — `POST /api/v1/auth/register`
 
@@ -142,6 +148,19 @@ Authorization: Bearer <JWT>
 ```
 
 In assenza di token, con token scaduto, firma non valida o utente non più esistente, la risposta è `401 Unauthorized`.
+
+#### Aggiornamento profilo — `PATCH /api/v1/auth/me`
+
+Richiede una sessione JWT valida. È possibile inviare uno o entrambi i campi:
+
+```json
+{
+  "full_name": "Mario Rossi",
+  "password": "nuova-password-di-almeno-8-caratteri"
+}
+```
+
+La password, quando presente, viene nuovamente cifrata con bcrypt. L'email è in sola lettura in questa versione per evitare modifiche non verificate dell'identità di accesso.
 
 ### Flusso della sessione
 
