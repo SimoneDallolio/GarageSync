@@ -20,10 +20,6 @@ from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
-# Alias riutilizzabile: FastAPI apre e chiude la sessione DB per ogni richiesta.
-DbSession = Annotated[Session, Depends(get_db)]
-
-
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     """Registra un account e restituisce il profilo pubblico.

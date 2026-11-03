@@ -23,12 +23,12 @@ export default function Profile({ user: initialUser, onUserChange, onLogout }) {
     if (showPasswordFields && newPassword !== confirmPassword) { setError("Le due password non coincidono."); return; }
     setSaving(true);
     try {
-      // La UI è pronta per PATCH /auth/me; la rotta di persistenza dovrà essere aggiunta al backend.
+      // Il backend aggiorna soltanto i campi effettivamente presenti nel payload.
       await authApi.updateProfile({ full_name: fullName, password: newPassword || undefined });
       const { data } = await authApi.currentUser();
       setUser(data); onUserChange(data); setNewPassword(""); setConfirmPassword(""); setMessage("Modifiche salvate.");
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || "Salvataggio non disponibile: l'API profilo non è ancora presente nel backend.");
+      setError(requestError.response?.data?.detail || "Non è stato possibile salvare le modifiche.");
     } finally { setSaving(false); }
   };
 

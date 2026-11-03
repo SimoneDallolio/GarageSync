@@ -1,8 +1,6 @@
 """Endpoint REST per prenotazioni dei veicoli e calendario condiviso."""
 
 from datetime import datetime
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -15,10 +13,6 @@ from app.schemas.booking import BookingCreate, BookingOut, normalize_datetime
 
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
-DbSession = Annotated[Session, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
-
-
 def booking_query():
     """Query base con utente e veicolo già caricati per la risposta calendario."""
     return select(Booking).options(joinedload(Booking.user), joinedload(Booking.vehicle))

@@ -2,22 +2,17 @@
 
 import secrets
 import string
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.security import get_current_user
 from app.db.session import get_db
-from app.models.domain import Group, GroupMember, GroupRole, User
+from app.models.domain import Group, GroupMember, GroupRole, User, Vehicle
 from app.schemas.group import GroupCreate, GroupJoin, GroupMemberOut, GroupMemberUpdate, GroupOut
 
 
 router = APIRouter(prefix="/groups", tags=["groups"])
-DbSession = Annotated[Session, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
-
 INVITE_ALPHABET = string.ascii_uppercase + string.digits
 INVITE_CODE_LENGTH = 8
 
@@ -87,6 +82,72 @@ def generate_invite_code(db: Session) -> str:
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         detail="Impossibile generare un codice di invito univoco. Riprova.",
     )
+
+
+@router.post("/{group_id}/vehicles/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT)
+def assign_personal_vehicle_to_group(
+    group_id: int,
+    vehicle_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Associa un veicolo personale dell'utente al gruppo indicato.
+
+    Risponde con 204. Richiede ADMIN o `can_add_vehicle` nel gruppo e accetta
+    soltanto veicoli personali appartenenti all'utente corrente; 403/404 negli
+    altri casi. La proprietà resta all'utente: viene aggiunto solo `group_id`.
+    """
+    group = db.get(Group, group_id)
+    if group is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gruppo non trovato.")
+
+    membership = get_membership_or_403(db, group_id, current_user.id)
+    if membership.role != GroupRole.ADMIN and not membership.can_add_vehicle:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Non hai il permesso di aggiungere veicoli in questo gruppo.",
+        )
+
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Veicolo non trovato.")
+    if vehicle.owner_id != current_user.id or vehicle.group_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Puoi aggiungere solo i tuoi veicoli personali non ancora assegnati a un gruppo.",
+        )
+
+    vehicle.group_id = group.id
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{group_id}/vehicles/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_vehicle_from_group(
+    group_id: int,
+    vehicle_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Disassocia un veicolo dal gruppo senza cancellare il relativo record.
+
+    Risponde con 204; richiede ADMIN o `can_remove_vehicle`. Il veicolo viene
+    conservato e `group_id` viene impostato a ``None``.
+    """
+    membership = get_membership_or_403(db, group_id, current_user.id)
+    if membership.role != GroupRole.ADMIN and not membership.can_remove_vehicle:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Non hai il permesso di rimuovere veicoli da questo gruppo.",
+        )
+
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None or vehicle.group_id != group_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Veicolo non trovato nel gruppo.")
+
+    vehicle.group_id = None
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/", response_model=GroupOut, status_code=status.HTTP_201_CREATED)

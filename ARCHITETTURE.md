@@ -25,9 +25,11 @@ Questo documento illustra le motivazioni tecniche alla base dell'architettura sc
   * Con Jinja2, la logica di presentazione e quella di backend si sovrappongono. Con React, la logica di business risiede al 100% nel backend via API RESTful.
 
 ### Frontend mobile-first e comunicazione API
-* **Interfaccia:** React usa componenti separati per autenticazione, Home e Profilo; Tailwind applica una palette derivata dal logo (`garage.primary`, `garage.accent`, `garage.accentDark`, `garage.background`).
+* **Interfaccia:** React usa componenti separati per autenticazione, Home, Gruppi e Profilo; Tailwind applica una palette derivata dal logo (`garage.primary`, `garage.accent`, `garage.accentDark`, `garage.background`).
 * **Sessione browser:** Axios è configurato con `withCredentials: true`. Il JWT rimane nel cookie `HttpOnly`, quindi JavaScript non può leggerlo; il frontend recupera l'utente tramite `GET /api/v1/auth/me`.
-* **Navigazione:** la dashboard usa una bottom navigation fissa con viste Home e Profilo. Il contenuto ha padding inferiore per non venire coperto dalla barra.
+* **Navigazione:** la dashboard usa una bottom navigation fissa, mobile-first, con quattro sezioni: **Home**, **Gruppi**, **Veicoli** e **Calendario**. Il contenuto ha padding inferiore per non venire coperto dalla barra. Il Profilo è raggiungibile dall'header sticky della Home, che mostra il saluto personalizzato usando il primo nome dell'utente.
+* **Gruppi:** la relativa dashboard mostra membri, ruoli, codice invito copiabile e veicoli associati. Gli ADMIN possono promuovere o rimuovere membri e gestire le associazioni dei veicoli; MEMBER e VIEWER ricevono solo i permessi esplicitamente assegnati.
+* **Regola sui veicoli:** l'assegnazione di un veicolo personale a un gruppo aggiunge `group_id` senza rimuovere `owner_id`. La rimozione dal gruppo è non distruttiva: aggiorna `group_id` a `null` e il veicolo torna personale. La cancellazione del record è un'operazione separata, soggetta a permessi.
 
 ---
 

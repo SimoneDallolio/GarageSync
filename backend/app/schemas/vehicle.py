@@ -32,6 +32,8 @@ class VehicleUpdate(BaseModel):
     model: str | None = Field(default=None, min_length=1, max_length=120)
     license_plate: str | None = Field(default=None, min_length=1, max_length=20)
     notes: str | None = None
+    # `None` disassocia il veicolo dal gruppo, mantenendo il proprietario.
+    group_id: int | None = None
 
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
 

@@ -1,7 +1,5 @@
 """Endpoint REST per veicoli personali e condivisi nei gruppi."""
 
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -13,10 +11,6 @@ from app.schemas.vehicle import VehicleCreate, VehicleOut, VehicleUpdate
 
 
 router = APIRouter(prefix="/vehicles", tags=["vehicles"])
-DbSession = Annotated[Session, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
-
-
 def get_vehicle_or_404(db: Session, vehicle_id: int) -> Vehicle:
     """Recupera un veicolo esistente oppure restituisce un errore 404."""
     vehicle = db.get(Vehicle, vehicle_id)
@@ -160,13 +154,25 @@ def update_vehicle(
     """
     vehicle = get_vehicle_or_404(db, vehicle_id)
     is_owner = vehicle.owner_id == current_user.id
-    if not is_owner and not can_manage_group_vehicle(db, vehicle, current_user.id):
+    updates = payload.model_dump(exclude_unset=True)
+    if "group_id" in updates and updates["group_id"] is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Per assegnare un veicolo a un gruppo usa l'endpoint del gruppo.",
+        )
+    # La rimozione dal gruppo è consentita anche a chi possiede il permesso
+    # specifico can_remove_vehicle; le altre modifiche restano riservate a ADMIN.
+    is_group_removal = set(updates) == {"group_id"} and updates["group_id"] is None
+    can_remove_from_group = can_manage_group_vehicle(
+        db, vehicle, current_user.id, permission="can_remove_vehicle"
+    )
+    can_edit_group_vehicle = can_manage_group_vehicle(db, vehicle, current_user.id)
+    if not is_owner and not (is_group_removal and can_remove_from_group) and not can_edit_group_vehicle:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Non hai il permesso di modificare questo veicolo.",
         )
 
-    updates = payload.model_dump(exclude_unset=True)
     license_plate = updates.get("license_plate")
     if license_plate is not None and license_plate != vehicle.license_plate:
         duplicate = db.scalar(select(Vehicle.id).where(Vehicle.license_plate == license_plate))

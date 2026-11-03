@@ -87,6 +87,8 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 | `GET` | `/{group_id}` | Restituisce dettagli e membri di un gruppo accessibile. |
 | `PATCH` | `/{group_id}/members/{user_id}` | Modifica ruolo e permessi di un membro; solo ADMIN. |
 | `DELETE` | `/{group_id}/members/{user_id}` | Rimuove un membro; ADMIN oppure uscita autonoma. |
+| `POST` | `/{group_id}/vehicles/{vehicle_id}` | Assegna a un gruppo un veicolo personale dell'utente, mantenendone la proprietà. |
+| `DELETE` | `/{group_id}/vehicles/{vehicle_id}` | Disassocia un veicolo personale dal gruppo senza eliminare il record. |
 
 ### Vehicles — `/api/v1/vehicles`
 
@@ -110,8 +112,9 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 ## Funzionalità chiave
 
 - **Sessione sicura:** dopo il login il backend invia un JWT firmato nel cookie `access_token` con flag `HttpOnly` e `SameSite=Lax`. Il token non viene salvato in `localStorage`; `/api/v1/auth/me` permette di ripristinare la sessione dopo un refresh.
-- **Frontend mobile-first:** la Home carica gruppi e veicoli tramite API, permette di crearli dalle modali e si adatta agli schermi più grandi; il Profilo gestisce nome, password e logout dalla bottom navigation.
-- **Ruoli e permessi:** ogni associazione utente-gruppo ha un ruolo (`ADMIN`, `MEMBER`, `VIEWER`) e permessi granulari per aggiungere, rimuovere veicoli e ricevere notifiche. Gli ADMIN gestiscono membri e ruoli.
+- **Frontend mobile-first:** la bottom navigation fissa offre quattro sezioni: **Home**, **Gruppi**, **Veicoli** e **Calendario**. La pagina Home ha un header sticky con il saluto dinamico ottenuto dal primo nome dell'utente e un accesso diretto al Profilo; il contenuto mantiene spazio inferiore per non essere coperto dalla barra.
+- **Gestione gruppi:** ogni card mostra membri, ruolo, codice di invito copiabile e veicoli associati. Gli ADMIN possono promuovere membri, rimuoverli e gestire le associazioni dei veicoli; ogni associazione utente-gruppo ha un ruolo (`ADMIN`, `MEMBER`, `VIEWER`) e permessi granulari per aggiungere, rimuovere veicoli e ricevere notifiche.
+- **Veicoli personali e gruppi:** un veicolo personale può essere assegnato a un gruppo senza perdere `owner_id`. L'azione **Rimuovi dal gruppo** esegue un aggiornamento con `group_id = null`: il veicolo torna personale e non viene eliminato dal database. L'eliminazione definitiva resta un'azione distinta e autorizzata.
 - **Prenotazioni anti-sovrapposizione:** prima del salvataggio il backend rifiuta un intervallo che si sovrappone a una prenotazione esistente dello stesso veicolo: `start < end_esistente` e `end > start_esistente`.
 
 ## Roadmap
@@ -119,4 +122,4 @@ Tutte le API sono versionate con il prefisso `/api/v1` e sono consultabili/prova
 - Integrazione Gmail API per notifiche relative a prenotazioni e attività dei gruppi.
 - OpenStreetMap e Leaflet per geolocalizzazione e visualizzazione dei veicoli.
 - Integrazione Google Calendar ed export iCalendar (`.ics`).
-- Collegamento delle viste Calendario, Gruppi e Veicoli ai relativi endpoint completi.
+- Completamento delle viste dedicate Veicoli e Calendario con i relativi endpoint e filtri.
