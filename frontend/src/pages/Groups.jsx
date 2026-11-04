@@ -1,17 +1,60 @@
 import { useEffect, useRef, useState } from "react";
-import { authApi, groupsApi, vehiclesApi } from "../services/api";
+import Modal from "../components/Modal";
+import { useAuth } from "../context/AuthContext";
+import { groupsApi, vehiclesApi } from "../services/api";
 
 const inputStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 const emptyVehicle = { brand: "", model: "", license_plate: "", notes: "" };
 
-function Modal({ title, children, onClose }) {
-  return <div className="fixed inset-0 z-30 grid place-items-end bg-slate-950/35 sm:place-items-center"><div className="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl"><div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-bold text-garage-primary">{title}</h2><button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100">×</button></div>{children}</div></div>;
-}
-
 export default function Groups({ selectedGroupId }) {
-  const [user, setUser] = useState(null); const [groups, setGroups] = useState([]); const [vehicles, setVehicles] = useState([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [modal, setModal] = useState(null); const [groupName, setGroupName] = useState(""); const [inviteCode, setInviteCode] = useState(""); const [vehicle, setVehicle] = useState(emptyVehicle); const [personalVehicleId, setPersonalVehicleId] = useState(""); const [saving, setSaving] = useState(false); const [copiedCode, setCopiedCode] = useState(""); const refs = useRef({});
-  const load = async () => { setLoading(true); setError(""); try { const [me, groupList, vehicleList] = await Promise.all([authApi.currentUser(), groupsApi.list(), vehiclesApi.list()]); setUser(me.data); setGroups(groupList.data); setVehicles(vehicleList.data); } catch (e) { setError(e.response?.data?.detail || "Impossibile caricare i gruppi."); } finally { setLoading(false); } };
-  useEffect(() => { load(); }, []); useEffect(() => { if (!loading && selectedGroupId && refs.current[selectedGroupId]) refs.current[selectedGroupId].scrollIntoView({ behavior: "smooth", block: "start" }); }, [loading, selectedGroupId, groups]);
+  const { user } = useAuth();
+  const [groups, setGroups] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [modal, setModal] = useState(null);
+  const [groupName, setGroupName] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [vehicle, setVehicle] = useState(emptyVehicle);
+  const [personalVehicleId, setPersonalVehicleId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [copiedCode, setCopiedCode] = useState("");
+  const refs = useRef({});
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [groupList, vehicleList] = await Promise.all([groupsApi.list(), vehiclesApi.list()]);
+      setGroups(groupList.data);
+      setVehicles(vehicleList.data);
+    } catch (e) {
+      setError(e.response?.data?.detail || "Impossibile caricare i gruppi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    Promise.all([groupsApi.list(), vehiclesApi.list()])
+      .then(([groupList, vehicleList]) => {
+        if (!isMounted) return;
+        setGroups(groupList.data);
+        setVehicles(vehicleList.data);
+      })
+      .catch((e) => {
+        if (!isMounted) return;
+        setError(e.response?.data?.detail || "Impossibile caricare i gruppi.");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+  useEffect(() => { if (!loading && selectedGroupId && refs.current[selectedGroupId]) refs.current[selectedGroupId].scrollIntoView({ behavior: "smooth", block: "start" }); }, [loading, selectedGroupId, groups]);
   const close = () => { setModal(null); setError(""); }; const run = async (action, fallback) => { setSaving(true); setError(""); try { await action(); close(); await load(); } catch (e) { setError(e.response?.data?.detail || fallback); } finally { setSaving(false); } };
   const member = (group) => group.members.find((item) => item.user_id === user?.id); const admin = (group) => member(group)?.role?.toLowerCase() === "admin"; const canAdd = (group) => admin(group) || member(group)?.can_add_vehicle; const canRemove = (group) => admin(group) || member(group)?.can_remove_vehicle; const personalVehicles = vehicles.filter((item) => item.owner_id === user?.id && !item.group_id);
   const copy = async (code) => { await navigator.clipboard.writeText(code); setCopiedCode(code); window.setTimeout(() => setCopiedCode(""), 1500); };

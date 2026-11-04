@@ -33,6 +33,7 @@ def serialize_booking(booking: Booking) -> BookingOut:
         created_at=booking.created_at,
         user_full_name=booking.user.full_name if booking.user is not None else None,
         vehicle_name=vehicle_name,
+        google_event_id=booking.google_event_id,
     )
 
 
@@ -106,6 +107,27 @@ def create_booking(payload: BookingCreate, db: Session = Depends(get_db), curren
     )
     db.add(booking)
     db.commit()
+
+    # 3. Se l'utente ha collegato Google Calendar, crea l'evento tramite API
+    # e salva il google_event_id nel record PostgreSQL per futuri aggiornamenti/cancellazioni.
+    if current_user.google_tokens and payload.sync_to_google_calendar:
+        from app.services.google_calendar import create_calendar_event
+
+        vehicle_title = f"{vehicle.brand} {vehicle.model}"
+        event_id, updated_tokens = create_calendar_event(
+            tokens_json=current_user.google_tokens,
+            vehicle_name=vehicle_title,
+            user_name=current_user.full_name,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            notes=vehicle.notes,
+        )
+        if updated_tokens:
+            current_user.google_tokens = updated_tokens
+            db.add(current_user)
+        if event_id:
+            booking.google_event_id = event_id
+        db.commit()
 
     created_booking = db.scalar(booking_query().where(Booking.id == booking.id))
     return serialize_booking(created_booking)
@@ -193,6 +215,19 @@ def delete_booking(booking_id: int, db: Session = Depends(get_db), current_user:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Non hai il permesso di eliminare questa prenotazione.",
         )
+
+    # Se l'evento era sincronizzato con Google Calendar, lo eliminiamo
+    if booking.google_event_id:
+        from app.services.google_calendar import delete_calendar_event
+
+        booking_owner = booking.user or db.get(User, booking.user_id)
+        if booking_owner and booking_owner.google_tokens:
+            updated_tokens = delete_calendar_event(
+                tokens_json=booking_owner.google_tokens,
+                event_id=booking.google_event_id,
+            )
+            if updated_tokens:
+                booking_owner.google_tokens = updated_tokens
 
     db.delete(booking)
     db.commit()

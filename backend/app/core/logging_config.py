@@ -42,6 +42,14 @@ def setup_logging() -> logging.Logger:
         file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
         app_logger.addHandler(file_handler)
 
+    # Assicura anche l'output su console per la visualizzazione tramite `docker compose logs`
+    has_stream_handler = any(isinstance(h, logging.StreamHandler) and not isinstance(h, RotatingFileHandler) for h in app_logger.handlers)
+    if not has_stream_handler:
+        import sys
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        app_logger.addHandler(stream_handler)
+
     # Le query SQL sono molto verbose: gli errori DB emergono già dai traceback
     # delle richieste fallite, quindi non vengono scritte nel log operativo.
     sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")

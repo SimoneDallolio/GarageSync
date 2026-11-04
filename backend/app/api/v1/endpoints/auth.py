@@ -1,7 +1,6 @@
-"""Endpoint REST per registrazione, accesso e gestione sessione."""
-
+import logging
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
@@ -11,6 +10,7 @@ from app.core.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     create_access_token,
     get_current_user,
+    get_optional_current_user,
     hash_password,
     verify_password,
 )
@@ -18,6 +18,7 @@ from app.db.session import get_db
 from app.models.domain import User
 from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate
 
+logger = logging.getLogger("garagesync.auth")
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -123,3 +124,166 @@ def update_current_user(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.get("/google/connect")
+def google_calendar_connect(current_user: User = Depends(get_current_user)) -> dict[str, str]:
+    """Genera l'URL di autorizzazione OAuth2 per collegare Google Calendar."""
+    from app.services.google_calendar import (
+        get_oauth_authorization_url,
+        is_google_calendar_configured,
+    )
+
+    if not is_google_calendar_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Integrazione Google Calendar non configurata sul server (mancano GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET o dipendenze SDK).",
+        )
+
+    # Creiamo uno state token firmato che contiene l'id utente
+    state_token = create_access_token(
+        data={"sub": str(current_user.id), "purpose": "google_oauth"},
+        expires_delta=timedelta(minutes=15),
+    )
+    try:
+        auth_url = get_oauth_authorization_url(state=state_token)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Impossibile generare l'URL di autenticazione Google: {exc}",
+        )
+    return {"authorization_url": auth_url}
+
+
+@router.get("/google/callback", include_in_schema=False)
+def google_calendar_callback(
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+) -> Response:
+    """Callback OAuth2 per scambiare il code con i token e salvarli sul profilo utente."""
+    import json
+    import jwt
+    from fastapi.responses import RedirectResponse
+    from app.core.security import ALGORITHM, SECRET_KEY
+    from app.services.google_calendar import exchange_code_for_tokens
+
+    frontend_redirect_url = "http://localhost:5173/?google_calendar=success"
+    error_redirect_url = "http://localhost:5173/?google_calendar=error"
+
+    if error or not code:
+        logger.warning("Callback Google OAuth ha restituito un errore o code mancante: error=%s", error)
+        return RedirectResponse(url=f"{error_redirect_url}&msg=auth_denied")
+
+    target_user = current_user
+
+    # Se l'utente non è estratto dal cookie di sessione (es. cross-site redirect), estraiamolo dallo state token
+    if target_user is None and state:
+        if state.startswith("user_"):
+            try:
+                user_id = int(state.split("_")[1])
+                target_user = db.get(User, user_id)
+            except Exception as parse_err:
+                logger.warning("Impossibile analizzare state in formato user_id: %s", parse_err)
+        else:
+            try:
+                payload = jwt.decode(state, SECRET_KEY, algorithms=[ALGORITHM])
+                user_id = int(payload.get("sub"))
+                target_user = db.get(User, user_id)
+            except Exception as jwt_err:
+                logger.warning("Impossibile validare JWT state token: %s", jwt_err)
+
+    if target_user is None:
+        logger.error("Callback Google OAuth: nessun utente identificato tramite sessione o state.")
+        return RedirectResponse(url=f"{error_redirect_url}&msg=user_not_found")
+
+    try:
+        credentials, tokens_data = exchange_code_for_tokens(code)
+        target_user.google_tokens = json.dumps(tokens_data)
+        target_user.google_access_token = credentials.token
+        if credentials.refresh_token:
+            target_user.google_refresh_token = credentials.refresh_token
+            logger.info("Google OAuth callback: refresh_token ricevuto per utente id=%s", target_user.id)
+        else:
+            logger.info("Google OAuth callback: refresh_token non presente nel response (token rinfrescato o già rilasciato).")
+
+        db.add(target_user)
+        db.commit()
+        db.refresh(target_user)
+        logger.info(
+            "Google OAuth callback completata con successo | user_id=%s access_token=%s refresh_token=%s",
+            target_user.id,
+            bool(target_user.google_access_token),
+            bool(target_user.google_refresh_token),
+        )
+        return RedirectResponse(url=frontend_redirect_url)
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Errore salvataggio token Google in DB nella callback: %s", exc)
+        return RedirectResponse(url=f"{error_redirect_url}&msg={str(exc)}")
+
+
+@router.post("/google/exchange-token")
+def google_calendar_exchange_token(
+    payload: dict[str, str],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Scambia l'authorization code con i token OAuth2 e li salva sull'utente loggato."""
+    import json
+    from app.services.google_calendar import exchange_code_for_tokens
+
+    code = payload.get("code")
+    if not code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authorization code mancante.",
+        )
+
+    try:
+        credentials, tokens_data = exchange_code_for_tokens(code)
+        current_user.google_tokens = json.dumps(tokens_data)
+        current_user.google_access_token = credentials.token
+        if credentials.refresh_token:
+            current_user.google_refresh_token = credentials.refresh_token
+            logger.info("Google exchange-token: refresh_token ricevuto per utente id=%s", current_user.id)
+        else:
+            logger.info("Google exchange-token: refresh_token non presente nel response (token rinfrescato o già rilasciato).")
+
+        db.add(current_user)
+        db.commit()
+        db.refresh(current_user)
+        logger.info(
+            "Google exchange-token completato con successo | user_id=%s access_token=%s refresh_token=%s",
+            current_user.id,
+            bool(current_user.google_access_token),
+            bool(current_user.google_refresh_token),
+        )
+        return {
+            "message": "Google Calendar collegato con successo.",
+            "is_google_connected": True,
+        }
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Errore nello scambio token con Google: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Errore nello scambio token con Google: {exc}",
+        )
+
+
+@router.delete("/google/disconnect")
+def google_calendar_disconnect(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Scollega Google Calendar dal profilo utente."""
+    current_user.google_tokens = None
+    current_user.google_access_token = None
+    current_user.google_refresh_token = None
+    db.add(current_user)
+    db.commit()
+    logger.info("Google Calendar scollegato con successo per user_id=%s", current_user.id)
+    return {"message": "Google Calendar scollegato con successo."}

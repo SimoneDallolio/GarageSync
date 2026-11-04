@@ -1,4 +1,6 @@
-"""Endpoint REST per veicoli personali e condivisi nei gruppi."""
+"""Endpoint REST per veicoli personali, condivisi e geolocalizzabili."""
+
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import or_, select
@@ -79,6 +81,14 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             license_plate=payload.license_plate,
             notes=payload.notes,
             owner_id=current_user.id,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            location_name=payload.location_name,
+            location_updated_at=(
+                datetime.utcnow()
+                if payload.latitude is not None and payload.longitude is not None
+                else None
+            ),
         )
     else:
         group = db.get(Group, payload.group_id)
@@ -101,6 +111,14 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             license_plate=payload.license_plate,
             notes=payload.notes,
             group_id=group.id,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            location_name=payload.location_name,
+            location_updated_at=(
+                datetime.utcnow()
+                if payload.latitude is not None and payload.longitude is not None
+                else None
+            ),
         )
 
     db.add(vehicle)
@@ -140,6 +158,7 @@ def get_vehicle(vehicle_id: int, db: Session = Depends(get_db), current_user: Us
     return vehicle
 
 
+@router.patch("/{vehicle_id}", response_model=VehicleOut)
 @router.put("/{vehicle_id}", response_model=VehicleOut)
 def update_vehicle(
     vehicle_id: int,
@@ -147,7 +166,7 @@ def update_vehicle(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Vehicle:
-    """Modifica dati e targa di un veicolo esistente.
+    """Modifica dati, targa o posizione di un veicolo esistente.
 
     Risponde con 200; è consentito a proprietario personale o ADMIN del gruppo.
     Restituisce 400 per targa duplicata, 403/404/401 per accesso o ID non validi.
@@ -184,6 +203,8 @@ def update_vehicle(
 
     for field, value in updates.items():
         setattr(vehicle, field, value)
+    if {"latitude", "longitude", "location_name"}.intersection(updates):
+        vehicle.location_updated_at = datetime.utcnow()
     db.commit()
     db.refresh(vehicle)
     return vehicle

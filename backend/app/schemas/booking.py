@@ -18,6 +18,7 @@ class BookingCreate(BaseModel):
     vehicle_id: int
     start_time: datetime
     end_time: datetime
+    sync_to_google_calendar: bool = True
 
     _normalize_start_time = field_validator("start_time")(normalize_datetime)
     _normalize_end_time = field_validator("end_time")(normalize_datetime)
@@ -34,3 +35,4 @@ class BookingOut(BaseModel):
     created_at: datetime
     user_full_name: str | None = None
     vehicle_name: str | None = None
+    google_event_id: str | None = None

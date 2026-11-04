@@ -1,5 +1,7 @@
 """Schemi Pydantic per validare le richieste e risposte dei veicoli."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -21,6 +23,9 @@ class VehicleCreate(BaseModel):
     license_plate: str = Field(min_length=1, max_length=20)
     notes: str | None = None
     group_id: int | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    location_name: str | None = Field(default=None, max_length=255)
 
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
 
@@ -34,6 +39,9 @@ class VehicleUpdate(BaseModel):
     notes: str | None = None
     # `None` disassocia il veicolo dal gruppo, mantenendo il proprietario.
     group_id: int | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    location_name: str | None = Field(default=None, max_length=255)
 
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
 
@@ -50,3 +58,7 @@ class VehicleOut(BaseModel):
     notes: str | None
     owner_id: int | None
     group_id: int | None
+    latitude: float | None
+    longitude: float | None
+    location_name: str | None
+    location_updated_at: datetime | None

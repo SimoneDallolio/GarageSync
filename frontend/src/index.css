@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Marker senza immagini esterne: funziona anche nel bundle Vite e su mobile. */
+.garage-vehicle-marker {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  background: #0f3a4c;
+  box-shadow: 0 2px 8px rgb(15 58 76 / 35%);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 @layer base {
   body {
     @apply m-0 bg-garage-background font-sans text-slate-800 antialiased;

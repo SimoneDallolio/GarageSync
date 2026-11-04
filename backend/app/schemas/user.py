@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 def validate_bcrypt_password_length(password: str) -> str:
@@ -60,3 +60,20 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: str
     created_at: datetime
+    google_tokens: str | None = Field(default=None, exclude=True)
+    google_access_token: str | None = Field(default=None, exclude=True)
+    google_refresh_token: str | None = Field(default=None, exclude=True)
+    is_google_connected: bool = False
+    has_google_calendar: bool = False
+
+    @model_validator(mode="after")
+    def compute_google_connected(self) -> "UserOut":
+        """Determina automaticamente lo stato di connessione a Google Calendar."""
+        connected = bool(
+            self.google_refresh_token
+            or self.google_access_token
+            or self.google_tokens
+        )
+        self.is_google_connected = connected
+        self.has_google_calendar = connected
+        return self

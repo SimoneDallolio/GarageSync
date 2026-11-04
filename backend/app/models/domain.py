@@ -3,7 +3,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.session import Base
@@ -46,6 +46,9 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    google_tokens = Column(Text, nullable=True)  # JSON serializzato dei token OAuth2
+    google_access_token = Column(Text, nullable=True)
+    google_refresh_token = Column(Text, nullable=True)
 
     personal_vehicles = relationship("Vehicle", back_populates="owner")
     group_associations = relationship(
@@ -82,6 +85,11 @@ class Vehicle(Base):
     notes = Column(Text, nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=True)
+    # Posizione opzionale, pronta per la visualizzazione su OpenStreetMap.
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    location_name = Column(String(255), nullable=True)
+    location_updated_at = Column(DateTime, nullable=True)
 
     owner = relationship("User", back_populates="personal_vehicles")
     group = relationship("Group", back_populates="vehicles")
@@ -99,6 +107,7 @@ class Booking(Base):
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    google_event_id = Column(String(255), nullable=True, index=True)
 
     vehicle = relationship("Vehicle", back_populates="bookings")
     user = relationship("User", back_populates="bookings")

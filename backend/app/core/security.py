@@ -1,6 +1,5 @@
 """Utility di sicurezza per password, JWT e autenticazione delle richieste."""
 
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
@@ -11,14 +10,13 @@ from jwt import InvalidTokenError
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.domain import User
 
-
-# In produzione SECRET_KEY deve provenire da un secret manager o da un file .env non tracciato.
-SECRET_KEY = os.getenv("SECRET_KEY", "change-this-secret-key-in-production")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+SECRET_KEY = settings.SECRET_KEY
+ALGORITHM = settings.ALGORITHM
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 # Il contesto centralizza algoritmo e futuri aggiornamenti degli hash password.
 password_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -87,3 +85,22 @@ def get_current_user(
     if user is None:
         raise credentials_exception
     return user
+
+
+def get_optional_current_user(
+    db: Annotated[Session, Depends(get_db)],
+    access_token: Annotated[str | None, Cookie()] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None,
+) -> User | None:
+    """Restituisce l'utente autenticato se presente e valido, altrimenti None."""
+    token = _extract_token(access_token, credentials)
+    if not token:
+        return None
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        subject = payload.get("sub")
+        user_id = int(subject)
+        return db.get(User, user_id)
+    except Exception:
+        return None

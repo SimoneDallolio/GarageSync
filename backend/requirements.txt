@@ -3,9 +3,11 @@ uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.36
 psycopg2-binary==2.9.10
 pydantic-settings==2.7.0
-python-jose[cryptography]==3.3.0
 PyJWT==2.10.1
 passlib[bcrypt]==1.7.4
 # passlib 1.7.4 richiede bcrypt 4.x; bcrypt 5.x causa errori interni durante l'hash.
 bcrypt==4.0.1
 email-validator==2.2.0
+google-auth>=2.28.0
+google-auth-oauthlib>=1.2.0
+google-api-python-client>=2.118.0

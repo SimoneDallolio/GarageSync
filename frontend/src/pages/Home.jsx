@@ -1,21 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { authApi, groupsApi, vehiclesApi } from "../services/api";
+import Modal from "../components/Modal";
+import { useAuth } from "../context/AuthContext";
+import { groupsApi, vehiclesApi } from "../services/api";
 
 const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", notes: "", group_id: "" }; //struttura inziale vuota per creare veicoli
 const fieldStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15"; //raggruppa classi per formattazione input
-
-// pop-up che appare quando si clicca su crea gruppo o aggiungi veicolo
-function Modal({ title, children, onClose }) {
-  return (
-    <div className="fixed inset-0 z-30 grid place-items-end bg-slate-950/35 sm:place-items-center" role="dialog" aria-modal="true">
-      <div className="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
-        <div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-bold text-garage-primary">{title}</h2><button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600" aria-label="Chiudi">×</button></div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 // riquadro pulito mostrato quando non ci sono ancora veicoli e gruppi
 function EmptyState({ title, description, children }) {
@@ -23,9 +13,9 @@ function EmptyState({ title, description, children }) {
 }
 
 export default function Home({ onNavigate }) {
+  const { user } = useAuth();
   const [groups, setGroups] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null); //indica che finestra modale è aperta: "createGroup", "joinGroup" o "vehicle"
@@ -36,18 +26,41 @@ export default function Home({ onNavigate }) {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [copiedCode, setCopiedCode] = useState("");
 
-  // Gruppi e veicoli non dipendono l'uno dall'altro: caricarli insieme riduce l'attesa.
   const loadData = async () => {
     setLoading(true); setError("");
     try {
-      const [userResponse, groupsResponse, vehiclesResponse] = await Promise.all([authApi.currentUser(), groupsApi.list(), vehiclesApi.list()]); //Promise.all invia chiamate api in parallelo
-      setUser(userResponse.data); setGroups(groupsResponse.data); setVehicles(vehiclesResponse.data);
+      const [groupsResponse, vehiclesResponse] = await Promise.all([
+        groupsApi.list(),
+        vehiclesApi.list(),
+      ]);
+      setGroups(groupsResponse.data);
+      setVehicles(vehiclesResponse.data);
     } catch (requestError) {
       setError(requestError.response?.data?.detail || "Impossibile caricare i dati. Riprova.");
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { loadData(); }, []); //esegue loadData() una sola volta
+  useEffect(() => {
+    let isMounted = true;
+    Promise.all([groupsApi.list(), vehiclesApi.list()])
+      .then(([groupsRes, vehiclesRes]) => {
+        if (!isMounted) return;
+        setGroups(groupsRes.data);
+        setVehicles(vehiclesRes.data);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        setError(err.response?.data?.detail || "Impossibile caricare i dati. Riprova.");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const closeModal = () => { setModal(null); setError(""); };
   const copyInviteCode = async (event, code) => {
     event.stopPropagation();

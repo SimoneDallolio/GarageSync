@@ -2,27 +2,24 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from time import perf_counter
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.bookings import router as bookings_router
 from app.api.v1.endpoints.groups import router as groups_router
 from app.api.v1.endpoints.vehicles import router as vehicles_router
 from app.core.logging_config import setup_logging
-from app.db.session import Base, engine
-from app.models import domain  # noqa: F401 - importa i modelli prima di create_all
-
+from app.db.init_db import init_db
 
 logger = setup_logging()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Inizializza lo schema SQLAlchemy quando il servizio viene avviato."""
-    # L'import di ``domain`` sopra registra i modelli in Base.metadata.
-    Base.metadata.create_all(bind=engine)
+    """Inizializza lo schema SQLAlchemy all'avvio del servizio."""
+    init_db()
     yield
 
 
@@ -40,6 +37,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Cattura tutte le eccezioni non gestite prevenendo risposte 500 non strutturate."""
+    logger.exception("Eccezione non gestita durante %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Si è verificato un errore interno del server."},
+    )
 
 
 @app.middleware("http")

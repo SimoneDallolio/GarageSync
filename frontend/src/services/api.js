@@ -13,6 +13,9 @@ export const authApi = {
   currentUser: () => api.get("/auth/me"),
   updateProfile: (profile) => api.patch("/auth/me", profile),
   logout: () => api.post("/auth/logout"),
+  getGoogleConnectUrl: () => api.get("/auth/google/connect"),
+  exchangeGoogleCode: (code) => api.post("/auth/google/exchange-token", { code }),
+  disconnectGoogleCalendar: () => api.delete("/auth/google/disconnect"),
 };
 
 // I servizi raccolgono le chiamate HTTP: le pagine si concentrano su UI e stato.
@@ -29,6 +32,15 @@ export const vehiclesApi = {
   list: () => api.get("/vehicles/"),
   create: (vehicle) => api.post("/vehicles/", vehicle),
   update: (vehicleId, vehicle) => api.put(`/vehicles/${vehicleId}`, vehicle),
+  updateLocation: (vehicleId, location) => api.patch(`/vehicles/${vehicleId}`, location),
+  remove: (vehicleId) => api.delete(`/vehicles/${vehicleId}`),
+};
+
+export const bookingsApi = {
+  list: (params) => api.get("/bookings/", { params }),
+  create: (booking) => api.post("/bookings/", booking),
+  remove: (bookingId) => api.delete(`/bookings/${bookingId}`),
+  listByVehicle: (vehicleId) => api.get(`/bookings/vehicle/${vehicleId}`),
 };
 
 export default api;
