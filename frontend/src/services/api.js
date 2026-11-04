@@ -18,6 +18,11 @@ export const authApi = {
   disconnectGoogleCalendar: () => api.delete("/auth/google/disconnect"),
 };
 
+export const usersApi = {
+  getPreferences: () => api.get("/users/me/preferences"),
+  updatePreferences: (preferences) => api.patch("/users/me/preferences", preferences),
+};
+
 // I servizi raccolgono le chiamate HTTP: le pagine si concentrano su UI e stato.
 export const groupsApi = {
   list: () => api.get("/groups/"),

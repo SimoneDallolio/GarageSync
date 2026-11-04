@@ -31,6 +31,7 @@ def ensure_vehicle_location_columns() -> None:
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_tokens TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_access_token TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_refresh_token TEXT",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications_enabled BOOLEAN DEFAULT TRUE",
         "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS google_event_id VARCHAR(255)",
     )
     with engine.begin() as connection:

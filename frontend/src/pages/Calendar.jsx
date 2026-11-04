@@ -175,7 +175,7 @@ export default function Calendar() {
         sync_to_google_calendar: syncToGoogle,
       });
       setIsModalOpen(false);
-      setActionNotice("Prenotazione registrata con successo!");
+      setActionNotice("Prenotazione creata! Notifiche inviate ai membri del gruppo.");
       await loadData();
     } catch (err) {
       setError(err.response?.data?.detail || "Errore nella creazione della prenotazione.");

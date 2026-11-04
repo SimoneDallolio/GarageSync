@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../context/AuthContext";
-import { authApi } from "../services/api";
+import { authApi, usersApi } from "../services/api";
 
 const inputStyle =
   "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
@@ -12,7 +12,9 @@ export default function Profile() {
   const [showPasswordFields, setShowPasswordFields] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [notifications, setNotifications] = useState(true);
+  const [notifications, setNotifications] = useState(
+    user?.email_notifications_enabled ?? true
+  );
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -21,7 +23,34 @@ export default function Profile() {
     if (user?.full_name) {
       setFullName(user.full_name);
     }
-  }, [user?.full_name]);
+    if (user?.email_notifications_enabled !== undefined) {
+      setNotifications(user.email_notifications_enabled);
+    }
+  }, [user?.full_name, user?.email_notifications_enabled]);
+
+  const handleToggleNotifications = async () => {
+    const newValue = !notifications;
+    setNotifications(newValue);
+    setError("");
+    setMessage("");
+    try {
+      const response = await usersApi.updatePreferences({
+        email_notifications_enabled: newValue,
+      });
+      updateUser(response.data);
+      setMessage(
+        newValue
+          ? "Notifiche email attivate per le prenotazioni del gruppo."
+          : "Notifiche email per le prenotazioni del gruppo disattivate."
+      );
+    } catch (requestError) {
+      setNotifications(!newValue); // rollback in caso di errore
+      setError(
+        requestError.response?.data?.detail ||
+          "Impossibile aggiornare le preferenze di notifica."
+      );
+    }
+  };
 
   const saveProfile = async (event) => {
     event.preventDefault();
@@ -38,6 +67,7 @@ export default function Profile() {
       const response = await authApi.updateProfile({
         full_name: fullName,
         password: newPassword || undefined,
+        email_notifications_enabled: notifications,
       });
       updateUser(response.data);
       setNewPassword("");
@@ -126,12 +156,12 @@ export default function Profile() {
               <div>
                 <p className="text-sm font-semibold text-garage-primary">Notifiche email</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Ricevi aggiornamenti sulle prenotazioni.
+                  Ricevi notifiche email per le prenotazioni del gruppo.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setNotifications((value) => !value)}
+                onClick={handleToggleNotifications}
                 className={`relative h-7 w-12 rounded-full transition ${
                   notifications ? "bg-garage-accent" : "bg-slate-200"
                 }`}

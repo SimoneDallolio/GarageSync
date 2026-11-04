@@ -120,6 +120,8 @@ def update_current_user(
         current_user.full_name = updates["full_name"]
     if "password" in updates:
         current_user.hashed_password = hash_password(updates["password"])
+    if "email_notifications_enabled" in updates:
+        current_user.email_notifications_enabled = updates["email_notifications_enabled"]
 
     db.commit()
     db.refresh(current_user)

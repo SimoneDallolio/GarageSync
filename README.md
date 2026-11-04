@@ -12,7 +12,7 @@ L'applicazione è interamente containerizzata tramite Docker Compose e si artico
 - **ORM & Database:** [SQLAlchemy 2.0](https://www.sqlalchemy.org/) con [PostgreSQL 15](https://www.postgresql.org/) persistente su volume Docker; driver ad alte prestazioni `psycopg2-binary`.
 - **Frontend SPA:** [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) + [Tailwind CSS](https://tailwindcss.com/), design responsive mobile-first con gestione stato globale tramite Context API.
 - **Mappe & Geolocalizzazione:** [Leaflet](https://leafletjs.com/) e `react-leaflet` su cartografia libera [OpenStreetMap](https://www.openstreetmap.org/).
-- **Integrazione Google Calendar:** Google APIs Client Library (`google-auth`, `google-auth-oauthlib`, `google-api-python-client`) con flusso OAuth 2.0 per sincronizzare automaticamente le prenotazioni sul calendario Google personale.
+- **Integrazione Google Workspace (Calendar & Gmail):** Google APIs Client Library (`google-auth`, `google-auth-oauthlib`, `google-api-python-client`) con flusso OAuth 2.0 per sincronizzare automaticamente le prenotazioni su Google Calendar e inviare notifiche email ai membri del gruppo tramite Gmail API.
 - **Amministrazione DB:** [pgAdmin 4](https://www.pgadmin.org/) interfaccia grafica web integrata per ispezione e query sul database.
 - **Logging Centralizzato:** Logger rotativo (`backend/app/logs/app.log`) affiancato da output su console standard per monitoraggio via `docker compose logs`.
 
@@ -91,11 +91,13 @@ GOOGLE_REDIRECT_URI=http://localhost:5173/calendar
 Per abilitare la sincronizzazione delle prenotazioni con Google Calendar:
 
 1. Accedi alla [Google Cloud Console](https://console.cloud.google.com/) e crea un nuovo progetto (es. *GarageSync*).
-2. Nel menu laterale, seleziona **API e servizi > Libreria** e abilita la **Google Calendar API**.
+2. Nel menu laterale, seleziona **API e servizi > Libreria** e abilita sia la **Google Calendar API** che la **Gmail API**.
 3. Vai in **API e servizi > Schermata consenso OAuth**:
    - Scegli tipo utente **Esterno**.
    - Compila nome app, email di supporto e email sviluppatore.
-   - Aggiungi l'ambito (Scope): `https://www.googleapis.com/auth/calendar.events`.
+   - Aggiungi gli ambiti (Scopes):
+     * `https://www.googleapis.com/auth/calendar.events` (creazione e gestione eventi nel calendario)
+     * `https://www.googleapis.com/auth/gmail.send` (invio notifiche email per le prenotazioni ai membri del gruppo)
    - **Importante:** In modalità test, vai nella scheda **Utenti di test** e aggiungi l'indirizzo Gmail con cui effettuerai il login.
 4. Vai in **API e servizi > Credenziali**:
    - Clicca **Crea credenziali > ID client OAuth**.
@@ -150,8 +152,10 @@ GarageSync gestisce le prenotazioni sia nel DB locale PostgreSQL che su Google C
 | **OAuth** | `POST` | `/api/v1/auth/google/exchange-token` | Scambio del codice OAuth e salvataggio token |
 | **OAuth** | `DELETE` | `/api/v1/auth/google/disconnect` | Scollega Google Calendar dall'account |
 | **Prenotazioni**| `GET` | `/api/v1/bookings/` | Elenco prenotazioni (con filtri data) |
-| **Prenotazioni**| `POST` | `/api/v1/bookings/` | Crea prenotazione con sincronizzazione |
+| **Prenotazioni**| `POST` | `/api/v1/bookings/` | Crea prenotazione (con sync Google Calendar e notifiche Gmail ai membri del gruppo) |
 | **Prenotazioni**| `DELETE`| `/api/v1/bookings/{id}` | Cancella prenotazione (locale + Google) |
+| **Utenti** | `GET` | `/api/v1/users/me/preferences` | Legge le preferenze utente (es. notifiche email) |
+| **Utenti** | `PATCH` | `/api/v1/users/me/preferences` | Aggiorna preferenze utente (attiva/disattiva notifiche email) |
 | **Veicoli** | `GET` | `/api/v1/vehicles/` | Lista veicoli con coordinate GPS |
 | **Gruppi** | `GET` | `/api/v1/groups/` | Lista gruppi e membri |
 

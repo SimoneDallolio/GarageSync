@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.bookings import router as bookings_router
 from app.api.v1.endpoints.groups import router as groups_router
+from app.api.v1.endpoints.users import router as users_router
 from app.api.v1.endpoints.vehicles import router as vehicles_router
 from app.core.logging_config import setup_logging
 from app.db.init_db import init_db
@@ -87,6 +88,8 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(bookings_router, prefix="/api/v1")
 # Le rotte dei gruppi usano la stessa versione e le dependency JWT dell'API.
 app.include_router(groups_router, prefix="/api/v1")
+# Il router utenti espone le preferenze di notifica e impostazioni del profilo.
+app.include_router(users_router, prefix="/api/v1")
 # Il router veicoli applica le regole personali e di gruppo tramite dependency JWT.
 app.include_router(vehicles_router, prefix="/api/v1")
 

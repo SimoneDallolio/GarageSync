@@ -26,8 +26,11 @@ except (ImportError, ModuleNotFoundError) as exc:
     HttpError = Exception
     GOOGLE_PACKAGES_AVAILABLE = False
 
-# Ambiti autorizzativi richiesti: gestione eventi del calendario principale
-SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+# Ambiti autorizzativi richiesti: gestione eventi del calendario e invio notifiche email
+SCOPES = [
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/gmail.send",
+]
 
 
 def _get_client_config() -> dict[str, Any]:

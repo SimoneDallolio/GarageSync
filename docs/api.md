@@ -18,7 +18,7 @@ GarageSync integra Google Calendar per sincronizzare automaticamente i turni di 
    - Viene restituito un URL `accounts.google.com/o/oauth2/auth` configurato con:
      * `access_type=offline` (richiede il `refresh_token` per sincronizzazioni future a lungo termine).
      * `prompt=consent` (forza la visualizzazione del consenso per garantire il rilascio del refresh token).
-     * `scope=https://www.googleapis.com/auth/calendar.events` (gestione degli eventi).
+     * `scope`: `https://www.googleapis.com/auth/calendar.events` e `https://www.googleapis.com/auth/gmail.send` (gestione degli eventi calendario e invio email di notifica).
      * `autogenerate_code_verifier=False` e `code_verifier=None` (flusso web server-side confidenziale con `client_secret`, senza vincolo PKCE che causerebbe l'errore `invalid_grant: Missing code verifier`).
 
 2. **Redirect & Consenso Utente:**
@@ -106,7 +106,42 @@ Quando un utente effettua una prenotazione (`POST /api/v1/bookings/`):
        - **Descrizione:** dettagli sul mezzo, utente e note.
        - **Start / End:** date in formato ISO 8601 UTC.
      * L'ID univoco restituito da Google viene salvato nella colonna `bookings.google_event_id`.
-5. **Cancellazione Prenotazione (`DELETE /api/v1/bookings/{id}`):**
+5. **Invio Notifiche Email via Gmail API (Background Task):**
+   - Se il veicolo appartiene a un gruppo (`vehicle.group_id` non nullo):
+     * Vengono recuperati tutti i membri del gruppo con preferenza attiva `email_notifications_enabled == True` (escludendo l'utente che effettua la prenotazione).
+     * Se sono presenti destinatari, viene accodata una `BackgroundTask` per l'invio asincrono delle email tramite `send_booking_notification_emails`.
+     * Il messaggio RFC 2822 include Oggetto formattato `[GarageSync] Nuova Prenotazione: [Veicolo] - [Data/Ora]`, dettagli formattati e viene codificato in Base64 URL-safe prima della chiamata a `gmail.users().messages().send(userId='me', body={'raw': ...})`.
+     * Le credenziali per l'invio prioritizzano l'utente prenotante se ha collegato Google, con fallback sul proprietario del mezzo o sugli amministratori.
+6. **Cancellazione Prenotazione (`DELETE /api/v1/bookings/{id}`):**
    - Se la prenotazione ha un `google_event_id` associato, viene invocata la chiamata `events().delete(calendarId="primary", eventId=google_event_id)`.
    - Se l'evento è già stato cancellato manualmente su Google Calendar (status HTTP 404 o 410), l'eccezione viene gestita silenziosamente senza bloccare la cancellazione locale.
    - Il record viene rimosso dal DB locale.
+
+---
+
+## 5. Endpoint Utenti e Preferenze (`/api/v1/users`)
+
+| Metodo | Rotta | Auth | Descrizione |
+|---|---|---|---|
+| `GET` | `/me/preferences` | Sì | Restituisce le preferenze dell'utente loggato (`email_notifications_enabled`). |
+| `PATCH` | `/me/preferences` | Sì | Aggiorna le preferenze utente (es. abilitazione o disabilitazione notifiche email). |
+
+### Esempio Payload `PATCH /api/v1/users/me/preferences`
+```json
+{
+  "email_notifications_enabled": false
+}
+```
+
+### Risposta Successo
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "utente@garagesync.com",
+  "full_name": "Mario Rossi",
+  "role": "member",
+  "email_notifications_enabled": false,
+  "is_google_connected": true,
+  "created_at": "2026-11-04T10:00:00Z"
+}
+```

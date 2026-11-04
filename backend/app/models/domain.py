@@ -49,6 +49,7 @@ class User(Base):
     google_tokens = Column(Text, nullable=True)  # JSON serializzato dei token OAuth2
     google_access_token = Column(Text, nullable=True)
     google_refresh_token = Column(Text, nullable=True)
+    email_notifications_enabled = Column(Boolean, default=True, nullable=False)
 
     personal_vehicles = relationship("Vehicle", back_populates="owner")
     group_associations = relationship(

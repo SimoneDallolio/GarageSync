@@ -36,6 +36,7 @@ class UserUpdate(BaseModel):
 
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    email_notifications_enabled: bool | None = None
 
     _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
 
@@ -49,6 +50,12 @@ class UserUpdate(BaseModel):
         if not normalized:
             raise ValueError("Il nome completo non può essere vuoto.")
         return normalized
+
+
+class UserPreferencesUpdate(BaseModel):
+    """Payload per aggiornare le preferenze di notifica dell'utente."""
+
+    email_notifications_enabled: bool
 
 
 class UserOut(BaseModel):
@@ -65,6 +72,7 @@ class UserOut(BaseModel):
     google_refresh_token: str | None = Field(default=None, exclude=True)
     is_google_connected: bool = False
     has_google_calendar: bool = False
+    email_notifications_enabled: bool = True
 
     @model_validator(mode="after")
     def compute_google_connected(self) -> "UserOut":
@@ -77,3 +85,7 @@ class UserOut(BaseModel):
         self.is_google_connected = connected
         self.has_google_calendar = connected
         return self
+
+
+# Alias per retrocompatibilità e convenzione
+UserRead = UserOut
