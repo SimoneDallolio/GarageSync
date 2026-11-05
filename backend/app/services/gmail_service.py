@@ -7,28 +7,17 @@ from datetime import datetime
 from email.message import EmailMessage
 from typing import Any
 
-from app.core.config import settings
+from app.services.google_client import (
+    GMAIL_SCOPES,
+    get_google_service,
+)
 
 logger = logging.getLogger("garagesync.gmail")
 
 try:
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-    from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
-    GOOGLE_PACKAGES_AVAILABLE = True
-except (ImportError, ModuleNotFoundError) as exc:
-    logger.warning("SDK Google non installato o incompleto per Gmail: %s", exc)
-    Request = None
-    Credentials = None
-    build = None
+except (ImportError, ModuleNotFoundError):
     HttpError = Exception
-    GOOGLE_PACKAGES_AVAILABLE = False
-
-GMAIL_SCOPES = [
-    "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/gmail.send",
-]
 
 
 def tokens_have_gmail_scope(tokens_json: str | None) -> bool:
@@ -53,48 +42,12 @@ def user_has_gmail_permission(user: Any) -> bool:
 
 
 def get_gmail_service(tokens_json: str | None) -> tuple[Any, str | None]:
-    """Inizializza il client Gmail Resource v1 dalle credenziali OAuth dell'utente.
-
-    Restituisce una tupla `(service, updated_tokens_json)`. Se il token è stato rinfrescato,
-    `updated_tokens_json` conterrà la stringa serializzata da salvare su DB.
-    """
-    if not tokens_json or not GOOGLE_PACKAGES_AVAILABLE or Credentials is None or build is None:
-        return None, None
-
+    """Inizializza il client Gmail Resource v1 dalle credenziali OAuth dell'utente."""
     if not tokens_have_gmail_scope(tokens_json):
         logger.warning("Tentativo di invocazione Gmail API con token privi dello scope gmail.send.")
         return None, None
 
-    try:
-        token_info = json.loads(tokens_json)
-        credentials = Credentials(
-            token=token_info.get("token"),
-            refresh_token=token_info.get("refresh_token"),
-            token_uri=token_info.get("token_uri", "https://oauth2.googleapis.com/token"),
-            client_id=token_info.get("client_id", settings.GOOGLE_CLIENT_ID),
-            client_secret=token_info.get("client_secret", settings.GOOGLE_CLIENT_SECRET),
-            scopes=token_info.get("scopes", GMAIL_SCOPES),
-        )
-
-        updated_tokens = None
-        if credentials.expired and credentials.refresh_token and Request is not None:
-            credentials.refresh(Request())
-            updated_tokens = json.dumps(
-                {
-                    "token": credentials.token,
-                    "refresh_token": credentials.refresh_token,
-                    "token_uri": credentials.token_uri,
-                    "client_id": credentials.client_id,
-                    "client_secret": credentials.client_secret,
-                    "scopes": credentials.scopes,
-                }
-            )
-
-        service = build("gmail", "v1", credentials=credentials, cache_discovery=False)
-        return service, updated_tokens
-    except Exception as exc:
-        logger.warning("Impossibile inizializzare il client Gmail API: %s", exc)
-        return None, None
+    return get_google_service("gmail", "v1", tokens_json, GMAIL_SCOPES)
 
 
 def _format_datetime(dt: datetime) -> str:
@@ -184,7 +137,7 @@ GarageSync - Gestione Veicoli e Calendario Condiviso
             sent_count += 1
             logger.info("Notifica Gmail inviata con successo a %s", recipient)
         except HttpError as exc:
-            logger.error("Errore API Gmail nell'invio a %s (HTTP %s): %s", recipient, exc.resp.status, exc)
+            logger.error("Errore API Gmail nell'invio a %s (HTTP %s): %s", recipient, getattr(exc, "resp", None) and exc.resp.status, exc)
         except Exception as exc:
             logger.error("Errore imprevisto nell'invio email a %s: %s", recipient, exc)
 

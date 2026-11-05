@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
-import listPlugin from "@fullcalendar/list";
 import interactionPlugin from "@fullcalendar/interaction";
 import itLocale from "@fullcalendar/core/locales/it.js";
 
@@ -324,46 +323,10 @@ export default function Calendar({ onNavigate }) {
     });
   }, [filteredBookings, vehicles, user?.id]);
 
-  // Rendering personalizzato del contenuto dell'evento
+  // Rendering personalizzato del contenuto dell'evento nel calendario mensile
   const renderEventContent = (eventInfo) => {
     const { extendedProps } = eventInfo.event;
-    const isList = eventInfo.view.type.startsWith("list");
     const hasGoogleSync = extendedProps.hasGoogleSync;
-
-    // Vista Lista / Agenda
-    if (isList) {
-      return (
-        <div className="flex w-full items-center justify-between py-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-              style={{ backgroundColor: extendedProps.colorObj?.bg || "#2563eb" }}
-            ></span>
-            <span className="font-bold text-slate-800">
-              {extendedProps.vehicleName}
-            </span>
-            {extendedProps.licensePlate && (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                {extendedProps.licensePlate}
-              </span>
-            )}
-            <span className="text-xs text-slate-500">• {extendedProps.userName}</span>
-          </div>
-          {hasGoogleSync && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-              <svg className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Google Calendar
-            </span>
-          )}
-        </div>
-      );
-    }
 
     // Vista Mensile DayGrid: barra/linea colorata minimalista (senza testo di dettagli)
     const tooltipText = `${extendedProps.vehicleName} • ${extendedProps.userName} (${formatDateTime(
