@@ -26,7 +26,7 @@ export default function Dashboard() {
     ) : activeTab === "vehicles" ? (
       <Vehicles />
     ) : (
-      <Calendar />
+      <Calendar onNavigate={navigateFromHome} />
     );
 
   return (

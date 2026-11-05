@@ -73,12 +73,15 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             detail="Esiste già un veicolo con questa targa.",
         )
 
+    v_type = payload.vehicle_type.value if hasattr(payload.vehicle_type, "value") else str(payload.vehicle_type)
+
     if payload.group_id is None:
         # Senza gruppo, il veicolo resta privato e appartiene al creatore.
         vehicle = Vehicle(
             brand=payload.brand,
             model=payload.model,
             license_plate=payload.license_plate,
+            vehicle_type=v_type,
             notes=payload.notes,
             owner_id=current_user.id,
             latitude=payload.latitude,
@@ -109,6 +112,7 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             brand=payload.brand,
             model=payload.model,
             license_plate=payload.license_plate,
+            vehicle_type=v_type,
             notes=payload.notes,
             group_id=group.id,
             latitude=payload.latitude,
@@ -202,6 +206,8 @@ def update_vehicle(
             )
 
     for field, value in updates.items():
+        if field == "vehicle_type" and hasattr(value, "value"):
+            value = value.value
         setattr(vehicle, field, value)
     if {"latitude", "longitude", "location_name"}.intersection(updates):
         vehicle.location_updated_at = datetime.utcnow()

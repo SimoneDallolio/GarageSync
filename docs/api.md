@@ -1,39 +1,44 @@
-# Documentazione API e Integrazione Google Calendar
+# Documentazione API e Integrazione Google (Calendar & Gmail)
 
-Questo documento approfondisce le API REST di GarageSync, con particolare focus sui flussi di autenticazione OAuth 2.0 per Google Calendar e la gestione delle prenotazioni/calendario.
+Questo documento approfondisce le API REST di GarageSync, con particolare focus sui flussi di autenticazione OAuth 2.0 per Google Calendar, le notifiche tramite Gmail API, la gestione veicoli per tipologia e le preferenze utente.
 
 Tutte le API REST sono versionate con il prefisso `/api/v1` ed è possibile consultarle in formato interattivo su Swagger UI all'indirizzo [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ---
 
-## 1. Flusso OAuth 2.0 e Google Calendar API
+## 1. Flusso OAuth 2.0 e Google APIs (Calendar & Gmail)
 
-GarageSync integra Google Calendar per sincronizzare automaticamente i turni di prenotazione dei veicoli sul calendario personale dell'utente.
+GarageSync integra Google Workspace con autorizzazioni granulari per sincronizzare automaticamente i turni sul calendario e inviare notifiche email di gruppo.
+
+### Ambiti (Scopes) OAuth 2.0
+- `https://www.googleapis.com/auth/calendar.events`: Consente la creazione, aggiornamento e cancellazione degli eventi sul calendario e l'aggiunta di invitati.
+- `https://www.googleapis.com/auth/gmail.send`: Consente l'invio asincrono di notifiche email per le prenotazioni ai membri del gruppo.
 
 ### Architettura del Flusso OAuth
 
 1. **Richiesta URL di Autorizzazione (`GET /api/v1/auth/google/connect`):**
-   - L'utente clicca su *"Collega Google Calendar"* nella vista Calendario.
-   - Il backend genera un token di stato firmato contenente l'ID utente (`state`).
-   - Viene restituito un URL `accounts.google.com/o/oauth2/auth` configurato con:
-     * `access_type=offline` (richiede il `refresh_token` per sincronizzazioni future a lungo termine).
-     * `prompt=consent` (forza la visualizzazione del consenso per garantire il rilascio del refresh token).
-     * `scope`: `https://www.googleapis.com/auth/calendar.events` e `https://www.googleapis.com/auth/gmail.send` (gestione degli eventi calendario e invio email di notifica).
-     * `autogenerate_code_verifier=False` e `code_verifier=None` (flusso web server-side confidenziale con `client_secret`, senza vincolo PKCE che causerebbe l'errore `invalid_grant: Missing code verifier`).
+   - Accetta parametro query opzionale `service` (`calendar` o `gmail`). In base al parametro, richiede unicamente lo scope pertinente o l'insieme completo.
+   - Genera uno stato crittografico firmato contenente l'ID utente (`state`).
+   - Restituisce l'URL `accounts.google.com/o/oauth2/auth` configurato con:
+     * `access_type=offline` (richiede il `refresh_token` per sincronizzazioni a lungo termine).
+     * `prompt=consent` (forza il rilascio del refresh token).
+     * `scope`: `https://www.googleapis.com/auth/calendar.events` e/o `https://www.googleapis.com/auth/gmail.send`.
 
 2. **Redirect & Consenso Utente:**
-   - L'utente effettua il login su Google, accetta i permessi richiesti e Google lo reindirizza a:
+   - L'utente effettua l'autorizzazione e Google lo reindirizza all'URI configurato:
      `http://localhost:5173/calendar?code=4/0AX4X...`
 
 3. **Scambio del Token (`POST /api/v1/auth/google/exchange-token`):**
-   - Il frontend intercetta il parametro `?code=` via `useEffect` (con guard `useRef` anti-doppia esecuzione su React Strict Mode).
+   - Il frontend intercetta il parametro `?code=` via `useEffect` (con guard `useRef` anti-doppia esecuzione).
    - Invia il payload JSON `{ "code": "4/0AX4X..." }` al backend.
    - Il backend scambia il codice con Google tramite `flow.fetch_token(code=code)`.
-   - I token risultanti (`access_token` e `refresh_token`) vengono salvati in PostgreSQL sulla tabella `users`.
-   - L'utente risulta collegato (`is_google_connected = true`).
+   - Rileva gli ambiti effettivi concessi (`granted_scopes`) e li unisce a quelli già salvati nel DB, salvando `access_token`, `refresh_token` e `scopes` nella colonna `google_tokens` dell'utente.
+   - I flag dinamici `is_calendar_connected` e `is_gmail_connected` riflettono immediatamente i permessi effettivi.
 
-4. **Scollegamento (`DELETE /api/v1/auth/google/disconnect`):**
-   - Rimuove i token salvati su PostgreSQL per l'utente loggato, disattivando la sincronizzazione automatica.
+4. **Scollegamento e Revoca:**
+   - `POST /api/v1/auth/google/disconnect-calendar`: Rimuove il permesso Calendar dai token salvati.
+   - `POST /api/v1/auth/google/disconnect-gmail`: Rimuove il permesso Gmail dai token salvati.
+   - `POST` o `DELETE /api/v1/auth/google/disconnect`: Rimuove completamente tutti i token Google dell'utente.
 
 ---
 
@@ -44,12 +49,13 @@ GarageSync integra Google Calendar per sincronizzare automaticamente i turni di 
 | `POST` | `/register` | No | Registra un nuovo utente con password hash bcrypt. |
 | `POST` | `/login` | No | Autentica l'utente e invia il JWT nel cookie `access_token` HttpOnly. |
 | `POST` | `/logout` | No | Cancella il cookie di sessione. |
-| `GET` | `/me` | Sì | Restituisce il profilo dell'utente loggato con flag `is_google_connected`. |
+| `GET` | `/me` | Sì | Restituisce il profilo dell'utente loggato con i flag `is_calendar_connected` e `is_gmail_connected`. |
 | `PATCH` | `/me` | Sì | Aggiorna nome completo o password dell'utente. |
-| `GET` | `/google/connect` | Sì | Genera l'URL OAuth2 per connettere Google Calendar. |
-| `POST` | `/google/exchange-token` | Sì | Scambia il codice OAuth ricevuto dal frontend e salva i token sul DB. |
-| `GET` | `/google/callback` | Opz. | Endpoint callback alternativo per reindirizzamento server diretto. |
-| `DELETE` | `/google/disconnect` | Sì | Rimuove i token di Google Calendar dal profilo utente. |
+| `GET` | `/google/connect` | Sì | Genera l'URL OAuth2 (supporta parametro `service=calendar` o `service=gmail`). |
+| `POST` | `/google/exchange-token` | Sì | Scambia il codice OAuth, effettua il merge degli scope e salva i token. |
+| `POST` | `/google/disconnect-calendar` | Sì | Scollega selettivamente Google Calendar. |
+| `POST` | `/google/disconnect-gmail` | Sì | Scollega selettivamente l'integrazione Gmail. |
+| `POST` / `DELETE` | `/google/disconnect` | Sì | Rimuove tutti i token Google dal profilo utente (disconnessione completa). |
 
 ### Esempio Payload `/google/exchange-token`
 ```json
@@ -58,75 +64,16 @@ GarageSync integra Google Calendar per sincronizzare automaticamente i turni di 
 }
 ```
 
-### Risposta Successo
-```json
-{
-  "message": "Google Calendar collegato con successo.",
-  "is_google_connected": true
-}
-```
-
 ---
 
-## 3. Endpoint Prenotazioni / Calendario (`/api/v1/bookings`)
-
-| Metodo | Rotta | Auth | Descrizione |
-|---|---|---|---|
-| `GET` | `/` | Sì | Elenca le prenotazioni dell'utente e dei gruppi a cui appartiene (supporta filtri `start_date` e `end_date`). |
-| `POST` | `/` | Sì | Crea una nuova prenotazione e, se richiesto, la sincronizza su Google Calendar. |
-| `GET` | `/vehicle/{vehicle_id}` | Sì | Restituisce lo storico prenotazioni di uno specifico veicolo. |
-| `DELETE` | `/{booking_id}` | Sì | Cancella una prenotazione (e rimuove l'evento associato su Google Calendar). |
-
----
-
-## 4. Logica di Sincronizzazione Google Calendar
-
-Quando un utente effettua una prenotazione (`POST /api/v1/bookings/`):
-
-1. **Validazione Temporale:**
-   - Verifica che `end_time > start_time`.
-   - Verifica che `start_time` non sia nel passato.
-2. **Controllo Anti-Sovrapposizione:**
-   - Esegue la query su PostgreSQL:
-     ```sql
-     SELECT id FROM bookings
-     WHERE vehicle_id = :vehicle_id
-       AND start_time < :payload_end_time
-       AND end_time > :payload_start_time
-     ```
-   - Se viene trovata una sovrapposizione, solleva `400 Bad Request` (`"Il veicolo è già prenotato nell'intervallo selezionato."`).
-3. **Persistenza su PostgreSQL:**
-   - La prenotazione viene inserita nella tabella `bookings`.
-4. **Sincronizzazione su Google Calendar:**
-   - Se `current_user.google_tokens` è presente e `payload.sync_to_google_calendar` è `true`:
-     * Viene istanziato il client Google Calendar API (`calendar.events()`).
-     * Se l'access token è scaduto, viene automaticamente rinnovato con il `refresh_token` e salvato su DB.
-     * Viene invocata la chiamata `events().insert(calendarId="primary", body={...})`:
-       - **Titolo:** `"Prenotazione [Marca Modello] - [Nome Utente]"`
-       - **Descrizione:** dettagli sul mezzo, utente e note.
-       - **Start / End:** date in formato ISO 8601 UTC.
-     * L'ID univoco restituito da Google viene salvato nella colonna `bookings.google_event_id`.
-5. **Invio Notifiche Email via Gmail API (Background Task):**
-   - Se il veicolo appartiene a un gruppo (`vehicle.group_id` non nullo):
-     * Vengono recuperati tutti i membri del gruppo con preferenza attiva `email_notifications_enabled == True` (escludendo l'utente che effettua la prenotazione).
-     * Se sono presenti destinatari, viene accodata una `BackgroundTask` per l'invio asincrono delle email tramite `send_booking_notification_emails`.
-     * Il messaggio RFC 2822 include Oggetto formattato `[GarageSync] Nuova Prenotazione: [Veicolo] - [Data/Ora]`, dettagli formattati e viene codificato in Base64 URL-safe prima della chiamata a `gmail.users().messages().send(userId='me', body={'raw': ...})`.
-     * Le credenziali per l'invio prioritizzano l'utente prenotante se ha collegato Google, con fallback sul proprietario del mezzo o sugli amministratori.
-6. **Cancellazione Prenotazione (`DELETE /api/v1/bookings/{id}`):**
-   - Se la prenotazione ha un `google_event_id` associato, viene invocata la chiamata `events().delete(calendarId="primary", eventId=google_event_id)`.
-   - Se l'evento è già stato cancellato manualmente su Google Calendar (status HTTP 404 o 410), l'eccezione viene gestita silenziosamente senza bloccare la cancellazione locale.
-   - Il record viene rimosso dal DB locale.
-
----
-
-## 5. Endpoint Utenti e Preferenze (`/api/v1/users`)
+## 3. Endpoint Utenti e Preferenze (`/api/v1/users`)
 
 | Metodo | Rotta | Auth | Descrizione |
 |---|---|---|---|
 | `GET` | `/me/preferences` | Sì | Restituisce le preferenze dell'utente loggato (`email_notifications_enabled`). |
-| `PATCH` | `/me/preferences` | Sì | Aggiorna le preferenze utente (es. abilitazione o disabilitazione notifiche email). |
+| `PATCH` | `/me/preferences` | Sì | Aggiorna le preferenze utente (es. abilitazione o disattivazione notifiche email). |
 
-### Esempio Payload `PATCH /api/v1/users/me/preferences`
+### Esempio Richiesta `PATCH /api/v1/users/me/preferences`
 ```json
 {
   "email_notifications_enabled": false
@@ -136,12 +83,71 @@ Quando un utente effettua una prenotazione (`POST /api/v1/bookings/`):
 ### Risposta Successo
 ```json
 {
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "email": "utente@garagesync.com",
+  "id": 1,
+  "email": "mario.rossi@example.com",
   "full_name": "Mario Rossi",
   "role": "member",
   "email_notifications_enabled": false,
-  "is_google_connected": true,
+  "is_calendar_connected": true,
+  "is_gmail_connected": true,
   "created_at": "2026-11-04T10:00:00Z"
 }
 ```
+
+---
+
+## 4. Endpoint Prenotazioni / Calendario (`/api/v1/bookings`)
+
+| Metodo | Rotta | Auth | Descrizione |
+|---|---|---|---|
+| `GET` | `/` | Sì | Elenca le prenotazioni dell'utente e dei gruppi a cui appartiene (supporta filtri `start_date` e `end_date`). |
+| `POST` | `/` | Sì | Crea una nuova prenotazione, sincronizza con Google Calendar e notifica via Gmail. |
+| `GET` | `/vehicle/{vehicle_id}` | Sì | Restituisce lo storico prenotazioni di uno specifico veicolo. |
+| `DELETE` | `/{booking_id}` | Sì | Cancella una prenotazione (rimuovendo l'evento corrispondente su Google Calendar). |
+
+### Logica di Sincronizzazione e Notifiche
+
+Quando viene invocato `POST /api/v1/bookings/`:
+1. **Verifica anti-collisione:** controlla che non ci siano turni sovrapposti sullo stesso mezzo.
+2. **Google Calendar con Invitati:** se `sync_to_google_calendar == true`, crea l'evento su Google Calendar includendo come `attendees` tutti i membri del gruppo e inviando gli aggiornamenti con `sendUpdates='all'`.
+3. **Notifiche Asincrone via Gmail API:** tramite `BackgroundTasks`, individua i membri del gruppo con `email_notifications_enabled == true` e invia un'email formattata RFC 2822 tramite `gmail.users().messages().send()`.
+
+---
+
+## 5. Endpoint Veicoli (`/api/v1/vehicles`)
+
+| Metodo | Rotta | Auth | Descrizione |
+|---|---|---|---|
+| `GET` | `/` | Sì | Elenca tutti i veicoli con coordinate geografiche e tipologia. |
+| `POST` | `/` | Sì | Registra un veicolo con `brand`, `model`, `license_plate`, `vehicle_type` (`auto`, `furgone`, `biciclo`) e opzionale `group_id`. |
+| `GET` | `/{vehicle_id}` | Sì | Restituisce il dettaglio del veicolo. |
+| `PATCH` | `/{vehicle_id}` | Sì | Modifica le proprietà di un veicolo, inclusa la tipologia (`vehicle_type`). |
+| `PATCH` | `/{vehicle_id}/location` | Sì | Aggiorna posizione GPS (`latitude`, `longitude`, `location_name`). |
+| `DELETE` | `/{vehicle_id}` | Sì | Elimina un veicolo (soggetto a permessi). |
+
+### Esempio Payload Creazione Veicolo
+```json
+{
+  "brand": "Fiat",
+  "model": "Ducato",
+  "license_plate": "AA123BB",
+  "vehicle_type": "furgone",
+  "notes": "Mezzo commerciale per trasporto materiali",
+  "group_id": 1
+}
+```
+
+---
+
+## 6. Layout UI & Componenti Frontend
+
+- **Schermata Calendario (`Calendar.jsx`):**
+  - Header standardizzato con titolo e pulsante primario `+ Nuova Prenotazione`.
+  - Banner discreto con link al Profilo se Google Calendar non è collegato.
+  - Card Legenda interattiva che funge da selettore di filtro per visualizzare solo le prenotazioni del mezzo selezionato (con conteggio turni).
+  - Visualizzazione verticale unificata: griglia mensile interattiva FullCalendar in alto e Bacheca / Agenda cronologica dettagliata sotto.
+- **Schermata Profilo (`Profile.jsx`):**
+  - Card Notifiche Email con interruttore per `email_notifications_enabled`.
+  - Card dedicate separate per Google Calendar e Gmail API con badge di stato e pulsanti specifici di connessione e disconnessione.
+- **Barra di Navigazione Mobile (`BottomNav.jsx`):**
+  - Include 5 tab: Home, Gruppi, Veicoli, Calendario e Profilo.

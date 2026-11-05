@@ -74,6 +74,14 @@ class Group(Base):
     vehicles = relationship("Vehicle", back_populates="group", cascade="all, delete-orphan")
 
 
+class VehicleType(str, enum.Enum):
+    """Tipologie di veicolo supportate da GarageSync."""
+
+    AUTO = "auto"
+    FURGONE = "furgone"
+    BICICLO = "biciclo"
+
+
 class Vehicle(Base):
     """Veicolo personale oppure condiviso con un gruppo."""
 
@@ -83,6 +91,7 @@ class Vehicle(Base):
     brand = Column(String(100), nullable=False)
     model = Column(String(120), nullable=False)
     license_plate = Column(String(20), unique=True, index=True, nullable=False)
+    vehicle_type = Column(String(20), default="auto", nullable=False)
     notes = Column(Text, nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=True)

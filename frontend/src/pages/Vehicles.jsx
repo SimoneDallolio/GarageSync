@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import Modal from "../components/Modal";
 import VehicleMap, { VehicleLocationPicker } from "../components/VehicleMap";
+import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
 import {
   bookingsApi,
@@ -14,6 +15,7 @@ const EMPTY_VEHICLE = {
   brand: "",
   model: "",
   license_plate: "",
+  vehicle_type: "auto",
   notes: "",
   group_id: "",
 };
@@ -124,6 +126,7 @@ export default function Vehicles() {
       brand: vehicle.brand,
       model: vehicle.model,
       license_plate: vehicle.license_plate,
+      vehicle_type: vehicle.vehicle_type || "auto",
       notes: vehicle.notes || "",
       group_id: vehicle.group_id ? String(vehicle.group_id) : "",
     });
@@ -173,6 +176,7 @@ export default function Vehicles() {
           brand: vehicleForm.brand,
           model: vehicleForm.model,
           license_plate: vehicleForm.license_plate,
+          vehicle_type: vehicleForm.vehicle_type,
           notes: vehicleForm.notes || null,
         });
         if (selectedVehicle.owner_id === user?.id) {
@@ -289,13 +293,27 @@ export default function Vehicles() {
             return (
               <article className="space-y-4 rounded-2xl bg-white p-5 shadow-sm" key={vehicle.id}>
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-garage-primary">{vehicle.brand} {vehicle.model}</h2>
-                    <p className="mt-1 font-mono text-sm font-semibold tracking-wide text-slate-600">{vehicle.license_plate}</p>
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-garage-accent">
+                      <VehicleTypeIcon type={vehicle.vehicle_type} className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-garage-primary">
+                        {vehicle.brand} {vehicle.model}
+                      </h2>
+                      <p className="font-mono text-sm font-semibold tracking-wide text-slate-600">
+                        {vehicle.license_plate}
+                      </p>
+                    </div>
                   </div>
-                  <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-garage-accent">
-                    {group ? group.name : "Personale"}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-garage-accent">
+                      {group ? group.name : "Personale"}
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                      {VEHICLE_TYPE_CONFIG[vehicle.vehicle_type]?.label || "Auto"}
+                    </span>
+                  </div>
                 </div>
 
                 <VehicleMap
@@ -358,6 +376,20 @@ export default function Vehicles() {
               <input autoFocus className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, brand: event.target.value })} placeholder="Marca" required value={vehicleForm.brand} />
               <input className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, model: event.target.value })} placeholder="Modello" required value={vehicleForm.model} />
               <input className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, license_plate: event.target.value })} placeholder="Targa" required value={vehicleForm.license_plate} />
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Tipologia Veicolo
+                </label>
+                <select
+                  className={INPUT_STYLE}
+                  value={vehicleForm.vehicle_type}
+                  onChange={(event) => setVehicleForm({ ...vehicleForm, vehicle_type: event.target.value })}
+                >
+                  <option value="auto">Auto</option>
+                  <option value="furgone">Furgone</option>
+                  <option value="biciclo">Biciclo</option>
+                </select>
+              </div>
               <select
                 className={INPUT_STYLE}
                 disabled={modal === "edit" && selectedVehicle?.owner_id !== user?.id}

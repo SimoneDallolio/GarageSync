@@ -31,6 +31,27 @@ GMAIL_SCOPES = [
 ]
 
 
+def tokens_have_gmail_scope(tokens_json: str | None) -> bool:
+    """Verifica se il JSON dei token contiene lo scope per l'invio via Gmail API."""
+    if not tokens_json:
+        return False
+    try:
+        token_info = json.loads(tokens_json)
+        scopes = token_info.get("scopes") or []
+        if isinstance(scopes, str):
+            scopes = scopes.split()
+        return any("gmail" in s for s in scopes)
+    except Exception:
+        return False
+
+
+def user_has_gmail_permission(user: Any) -> bool:
+    """Verifica se l'utente ha token OAuth con autorizzazione esplicita per gmail.send."""
+    if not user or not getattr(user, "google_tokens", None):
+        return False
+    return tokens_have_gmail_scope(user.google_tokens)
+
+
 def get_gmail_service(tokens_json: str | None) -> tuple[Any, str | None]:
     """Inizializza il client Gmail Resource v1 dalle credenziali OAuth dell'utente.
 
@@ -38,6 +59,10 @@ def get_gmail_service(tokens_json: str | None) -> tuple[Any, str | None]:
     `updated_tokens_json` conterrà la stringa serializzata da salvare su DB.
     """
     if not tokens_json or not GOOGLE_PACKAGES_AVAILABLE or Credentials is None or build is None:
+        return None, None
+
+    if not tokens_have_gmail_scope(tokens_json):
+        logger.warning("Tentativo di invocazione Gmail API con token privi dello scope gmail.send.")
         return None, None
 
     try:

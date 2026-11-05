@@ -14,9 +14,42 @@ function CalendarIcon() {
   return <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path strokeLinecap="round" d="M7.5 3v4M16.5 3v4M3.5 10h17" /></svg>;
 }
 
-const items = [{ id: "home", label: "Home", Icon: HomeIcon }, { id: "groups", label: "Gruppi", Icon: GroupsIcon }, { id: "vehicles", label: "Veicoli", Icon: VehiclesIcon }, { id: "calendar", label: "Calendario", Icon: CalendarIcon }];
+function ProfileIcon() {
+  return <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.5" /><path strokeLinecap="round" d="M4.5 21c.8-4 3.4-6 7.5-6s6.7 2 7.5 6" /></svg>;
+}
+
+const items = [
+  { id: "home", label: "Home", Icon: HomeIcon },
+  { id: "groups", label: "Gruppi", Icon: GroupsIcon },
+  { id: "vehicles", label: "Veicoli", Icon: VehiclesIcon },
+  { id: "calendar", label: "Calendario", Icon: CalendarIcon },
+  { id: "profile", label: "Profilo", Icon: ProfileIcon },
+];
 
 // Barra mobile: il contenitore interno mantiene la stessa larghezza del contenuto dell'app.
 export default function BottomNav({ activeTab, onChange }) {
-  return <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,58,76,0.08)] backdrop-blur"><div className="mx-auto flex max-w-md justify-around px-3 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-2">{items.map(({ id, label, Icon }) => { const active = id === activeTab; return <button key={id} type="button" onClick={() => onChange(id)} className={`flex min-w-16 flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-semibold transition ${active ? "text-garage-primary" : "text-slate-400"}`}><span className={`grid h-8 w-10 place-items-center rounded-lg ${active ? "bg-sky-50" : ""}`}><Icon /></span>{label}</button>; })}</div></nav>;
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,58,76,0.08)] backdrop-blur">
+      <div className="mx-auto flex max-w-md justify-around px-3 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-2">
+        {items.map(({ id, label, Icon }) => {
+          const active = id === activeTab;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChange(id)}
+              className={`flex min-w-14 flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-semibold transition ${
+                active ? "text-garage-primary" : "text-slate-400"
+              }`}
+            >
+              <span className={`grid h-8 w-10 place-items-center rounded-lg ${active ? "bg-sky-50" : ""}`}>
+                <Icon />
+              </span>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
 }

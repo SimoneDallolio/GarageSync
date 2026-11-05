@@ -2,10 +2,14 @@
 
 import json
 import logging
+import os
 from datetime import datetime
 from typing import Any
 
 from app.core.config import settings
+
+# Consente a Google OAuth di restituire un sottoinsieme di scope (granular permissions) senza generare ScopeChanged
+os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 logger = logging.getLogger("garagesync.calendar")
 
@@ -26,11 +30,13 @@ except (ImportError, ModuleNotFoundError) as exc:
     HttpError = Exception
     GOOGLE_PACKAGES_AVAILABLE = False
 
-# Ambiti autorizzativi richiesti: gestione eventi del calendario e invio notifiche email
-SCOPES = [
+CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
+ALL_SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/gmail.send",
 ]
+SCOPES = ALL_SCOPES
 
 
 def _get_client_config() -> dict[str, Any]:
@@ -46,14 +52,15 @@ def _get_client_config() -> dict[str, Any]:
     }
 
 
-def _create_flow() -> Any:
+def _create_flow(scopes: list[str] | None = None) -> Any:
     """Crea e configura l'istanza Flow disabilitando PKCE per il flow web standard."""
     if not GOOGLE_PACKAGES_AVAILABLE or Flow is None:
         raise RuntimeError("Google SDK non disponibile. Esegui pip install -r requirements.txt")
 
+    os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
     flow = Flow.from_client_config(
         client_config=_get_client_config(),
-        scopes=SCOPES,
+        scopes=scopes or SCOPES,
         redirect_uri=settings.GOOGLE_REDIRECT_URI,
         autogenerate_code_verifier=False,
     )
@@ -68,9 +75,15 @@ def is_google_calendar_configured() -> bool:
     return bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)
 
 
-def get_oauth_authorization_url(state: str | None = None) -> str:
-    """Genera l'URL di autenticazione OAuth 2.0 per consentire l'accesso a Google Calendar."""
-    flow = _create_flow()
+def get_oauth_authorization_url(state: str | None = None, service: str | None = None) -> str:
+    """Genera l'URL di autenticazione OAuth 2.0 per consentire l'accesso ai servizi Google."""
+    target_scopes = ALL_SCOPES
+    if service == "calendar":
+        target_scopes = CALENDAR_SCOPES
+    elif service == "gmail":
+        target_scopes = GMAIL_SCOPES
+
+    flow = _create_flow(scopes=target_scopes)
     authorization_url, _ = flow.authorization_url(
         access_type="offline",
         include_granted_scopes="true",
@@ -82,16 +95,34 @@ def get_oauth_authorization_url(state: str | None = None) -> str:
 
 def exchange_code_for_tokens(code: str) -> tuple[Any, dict[str, Any]]:
     """Scambia l'authorization code con l'oggetto credentials e il relativo dizionario serializzabile."""
+    os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
     flow = _create_flow()
-    flow.fetch_token(code=code)
+    token_response = flow.fetch_token(code=code)
     credentials = flow.credentials
+
+    # Google restituisce lo scope effettivo concesso nel payload di token_response o in granted_scopes
+    raw_granted = (
+        token_response.get("scope")
+        if isinstance(token_response, dict)
+        else None
+    ) or getattr(credentials, "granted_scopes", None)
+
+    if isinstance(raw_granted, str):
+        actual_scopes = raw_granted.split()
+    elif isinstance(raw_granted, (list, tuple, set)):
+        actual_scopes = list(raw_granted)
+    elif credentials.scopes:
+        actual_scopes = list(credentials.scopes)
+    else:
+        actual_scopes = []
+
     data = {
         "token": credentials.token,
         "refresh_token": credentials.refresh_token,
         "token_uri": credentials.token_uri,
         "client_id": credentials.client_id,
         "client_secret": credentials.client_secret,
-        "scopes": credentials.scopes,
+        "scopes": actual_scopes,
     }
     return credentials, data
 
@@ -144,10 +175,13 @@ def create_calendar_event(
     start_time: datetime,
     end_time: datetime,
     notes: str | None = None,
+    attendees_emails: list[str] | None = None,
 ) -> tuple[str | None, str | None]:
     """Crea un evento su Google Calendar (`events().insert`).
 
     Titolo: "Prenotazione [Nome Veicolo] - [Nome Utente]"
+    Supporta l'inclusione di invitati (`attendees`) per sincronizzare
+    automaticamente l'evento nell'agenda di tutti i membri del gruppo.
     Restituisce una tupla `(google_event_id, updated_tokens_json)`.
     """
     service, updated_tokens = get_calendar_service(tokens_json)
@@ -170,17 +204,27 @@ def create_calendar_event(
     if not end_iso.endswith("Z") and "+" not in end_iso:
         end_iso += "Z"
 
-    event_body = {
+    event_body: dict[str, Any] = {
         "summary": summary,
         "description": description,
         "start": {"dateTime": start_iso},
         "end": {"dateTime": end_iso},
     }
 
+    # Aggiunge gli invitati (membri del gruppo) per inserire l'evento nel loro calendario
+    if attendees_emails:
+        cleaned_emails = list(dict.fromkeys(e.strip().lower() for e in attendees_emails if e and e.strip()))
+        if cleaned_emails:
+            event_body["attendees"] = [{"email": email} for email in cleaned_emails]
+
     try:
+        insert_kwargs: dict[str, Any] = {"calendarId": "primary", "body": event_body}
+        if attendees_emails:
+            insert_kwargs["sendUpdates"] = "all"
+
         created_event = (
             service.events()
-            .insert(calendarId="primary", body=event_body)
+            .insert(**insert_kwargs)
             .execute()
         )
         return created_event.get("id"), updated_tokens

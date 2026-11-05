@@ -74,6 +74,7 @@ def seed_data() -> None:
                 brand="Fiat",
                 model="500e",
                 license_plate=plate_personal,
+                vehicle_type="auto",
                 notes="Veicolo personale elettrico per spostamenti urbani.",
                 owner_id=user.id,
                 latitude=44.6471,
@@ -87,10 +88,11 @@ def seed_data() -> None:
         plate_group = "GS002BB"
         if not db.scalar(select(Vehicle).where(Vehicle.license_plate == plate_group)):
             v_group = Vehicle(
-                brand="Volkswagen",
-                model="Golf",
+                brand="Ford",
+                model="Transit Custom",
                 license_plate=plate_group,
-                notes="Veicolo condiviso del gruppo GarageSync Team.",
+                vehicle_type="furgone",
+                notes="Furgone condiviso del gruppo GarageSync Team per trasporto carichi.",
                 owner_id=user.id,
                 group_id=group.id,
                 latitude=44.6305,
@@ -100,6 +102,24 @@ def seed_data() -> None:
             )
             db.add(v_group)
             logger.info("Veicolo di gruppo creato: %s %s (%s)", v_group.brand, v_group.model, plate_group)
+
+        plate_bike = "GS003CC"
+        if not db.scalar(select(Vehicle).where(Vehicle.license_plate == plate_bike)):
+            v_bike = Vehicle(
+                brand="Piaggio",
+                model="Liberty 125",
+                license_plate=plate_bike,
+                vehicle_type="biciclo",
+                notes="Scooter agile per spostamenti rapidi e commissioni.",
+                owner_id=user.id,
+                group_id=group.id,
+                latitude=44.6420,
+                longitude=10.9300,
+                location_name="Stazione FS Modena",
+                location_updated_at=datetime.utcnow(),
+            )
+            db.add(v_bike)
+            logger.info("Biciclo di gruppo creato: %s %s (%s)", v_bike.brand, v_bike.model, plate_bike)
 
         db.commit()
         logger.info("Operazione di seeding completata con successo.")

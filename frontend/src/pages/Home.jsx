@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import Modal from "../components/Modal";
+import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
 import { groupsApi, vehiclesApi } from "../services/api";
 
-const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", notes: "", group_id: "" }; //struttura inziale vuota per creare veicoli
+const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" }; //struttura inziale vuota per creare veicoli
 const fieldStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15"; //raggruppa classi per formattazione input
 
 // riquadro pulito mostrato quando non ci sono ancora veicoli e gruppi
@@ -92,7 +93,27 @@ export default function Home({ onNavigate }) {
           </section>
 
           <section><div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-bold text-garage-primary">I Miei Veicoli</h2>{vehicles.length > 0 && <button onClick={() => setModal("vehicle")} className="rounded-lg bg-garage-primary px-3 py-2 text-sm font-bold text-white">Aggiungi veicolo</button>}</div>
-            {loading ? <p className="text-sm text-slate-500">Caricamento veicoli…</p> : vehicles.length ? <div className="space-y-3">{vehicles.map((item) => <article key={item.id} className="rounded-2xl bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="font-bold text-garage-primary">{item.brand} {item.model}</p><p className="mt-1 text-sm font-medium text-slate-600">{item.license_plate}</p></div><span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-garage-accent">{item.group_id ? "Gruppo" : "Personale"}</span></div></article>)}</div> : <EmptyState title="Nessun veicolo registrato" description="Aggiungi il primo veicolo alla tua garage."><button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white">Aggiungi Veicolo</button></EmptyState>}
+            {loading ? <p className="text-sm text-slate-500">Caricamento veicoli…</p> : vehicles.length ? <div className="space-y-3">{vehicles.map((item) => (
+              <article key={item.id} className="rounded-2xl bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-garage-accent">
+                      <VehicleTypeIcon type={item.vehicle_type} className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-garage-primary">{item.brand} {item.model}</p>
+                      <p className="mt-1 font-mono text-sm font-medium text-slate-600">{item.license_plate}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-garage-accent">{item.group_id ? "Gruppo" : "Personale"}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                      {VEHICLE_TYPE_CONFIG[item.vehicle_type]?.label || "Auto"}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}</div> : <EmptyState title="Nessun veicolo registrato" description="Aggiungi il primo veicolo alla tua garage."><button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white">Aggiungi Veicolo</button></EmptyState>}
           </section>
         </div>
       </div>
@@ -214,6 +235,16 @@ export default function Home({ onNavigate }) {
                 placeholder="Targa"
                 required
               />
+
+              <select
+                className={fieldStyle}
+                value={vehicle.vehicle_type || "auto"}
+                onChange={(e) => setVehicle({ ...vehicle, vehicle_type: e.target.value })}
+              >
+                <option value="auto">Tipologia: Auto</option>
+                <option value="furgone">Tipologia: Furgone</option>
+                <option value="biciclo">Tipologia: Biciclo</option>
+              </select>
 
               {/* Selettore per assegnare il veicolo a un Gruppo o a un uso Personale */}
               <select

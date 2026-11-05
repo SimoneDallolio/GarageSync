@@ -1,8 +1,17 @@
 """Schemi Pydantic per validare le richieste e risposte dei veicoli."""
 
 from datetime import datetime
+from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class VehicleType(str, Enum):
+    """Valori ammessi per la tipologia di veicolo."""
+
+    AUTO = "auto"
+    FURGONE = "furgone"
+    BICICLO = "biciclo"
 
 
 def normalize_license_plate(value: str | None) -> str | None:
@@ -21,6 +30,7 @@ class VehicleCreate(BaseModel):
     brand: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=120)
     license_plate: str = Field(min_length=1, max_length=20)
+    vehicle_type: VehicleType = VehicleType.AUTO
     notes: str | None = None
     group_id: int | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
@@ -36,6 +46,7 @@ class VehicleUpdate(BaseModel):
     brand: str | None = Field(default=None, min_length=1, max_length=100)
     model: str | None = Field(default=None, min_length=1, max_length=120)
     license_plate: str | None = Field(default=None, min_length=1, max_length=20)
+    vehicle_type: VehicleType | None = None
     notes: str | None = None
     # `None` disassocia il veicolo dal gruppo, mantenendo il proprietario.
     group_id: int | None = None
@@ -55,6 +66,7 @@ class VehicleOut(BaseModel):
     brand: str
     model: str
     license_plate: str
+    vehicle_type: str = "auto"
     notes: str | None
     owner_id: int | None
     group_id: int | None
@@ -62,3 +74,6 @@ class VehicleOut(BaseModel):
     longitude: float | None
     location_name: str | None
     location_updated_at: datetime | None
+
+
+VehicleRead = VehicleOut

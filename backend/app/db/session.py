@@ -33,6 +33,8 @@ def ensure_vehicle_location_columns() -> None:
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_refresh_token TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications_enabled BOOLEAN DEFAULT TRUE",
         "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS google_event_id VARCHAR(255)",
+        "ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS vehicle_type VARCHAR(20) DEFAULT 'auto'",
+        "UPDATE vehicles SET vehicle_type = 'auto' WHERE vehicle_type IS NULL",
     )
     with engine.begin() as connection:
         for statement in statements:

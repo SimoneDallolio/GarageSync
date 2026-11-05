@@ -13,9 +13,12 @@ export const authApi = {
   currentUser: () => api.get("/auth/me"),
   updateProfile: (profile) => api.patch("/auth/me", profile),
   logout: () => api.post("/auth/logout"),
-  getGoogleConnectUrl: () => api.get("/auth/google/connect"),
+  getGoogleConnectUrl: (service) =>
+    api.get("/auth/google/connect", { params: service ? { service } : {} }),
   exchangeGoogleCode: (code) => api.post("/auth/google/exchange-token", { code }),
-  disconnectGoogleCalendar: () => api.delete("/auth/google/disconnect"),
+  disconnectGoogleCalendar: () => api.post("/auth/google/disconnect-calendar"),
+  disconnectGoogleGmail: () => api.post("/auth/google/disconnect-gmail"),
+  disconnectGoogle: () => api.post("/auth/google/disconnect"),
 };
 
 export const usersApi = {

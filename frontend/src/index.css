@@ -27,3 +27,128 @@
     font: inherit;
   }
 }
+
+/* FullCalendar Modern Theme Customization */
+.fc {
+  font-family: inherit;
+  --fc-border-color: #e2e8f0;
+  --fc-page-bg-color: #ffffff;
+  --fc-neutral-bg-color: #f8fafc;
+  --fc-today-bg-color: #f0f9ff;
+  --fc-now-indicator-color: #1e6091;
+  --fc-event-border-color: transparent;
+  --fc-highlight-color: rgba(30, 96, 145, 0.08);
+}
+
+.fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fc .fc-toolbar-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f3a4c;
+}
+
+.fc .fc-button-primary {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #334155;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  transition: all 0.15s ease-in-out;
+  text-transform: capitalize;
+}
+
+.fc .fc-button-primary:hover {
+  background-color: #0f3a4c;
+  border-color: #0f3a4c;
+  color: #ffffff;
+}
+
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+  background-color: #0f3a4c;
+  border-color: #0f3a4c;
+  color: #ffffff;
+}
+
+.fc .fc-button-primary:focus {
+  box-shadow: 0 0 0 2px rgba(30, 96, 145, 0.2);
+}
+
+.fc .fc-col-header-cell {
+  background-color: #f8fafc;
+  padding: 8px 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.fc-theme-standard td, 
+.fc-theme-standard th {
+  border-color: #f1f5f9;
+}
+
+.fc .fc-timegrid-slot {
+  height: 2.75rem;
+}
+
+.fc .fc-timegrid-slot-label-cushion {
+  font-size: 0.725rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.fc .fc-daygrid-day-number {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  padding: 4px 8px;
+}
+
+.fc-event {
+  border-radius: 0.5rem !important;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  border: none !important;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.fc-event:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.15);
+}
+
+.fc-list-event:hover td {
+  background-color: #f8fafc !important;
+}
+
+.fc-list-day-cushion {
+  background-color: #f1f5f9 !important;
+  font-weight: 700 !important;
+  color: #0f3a4c !important;
+  font-size: 0.85rem !important;
+}
+
+.fc-daygrid-event {
+  background: transparent !important;
+  border: none !important;
+  margin: 1.5px 2px !important;
+  padding: 0 !important;
+}
+
+.fc-daygrid-event:hover {
+  background: transparent !important;
+}
+
+.fc-daygrid-dot-event {
+  background: transparent !important;
+}
