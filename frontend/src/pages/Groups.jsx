@@ -61,74 +61,84 @@ export default function Groups({ selectedGroupId }) {
   const copy = async (code) => { await navigator.clipboard.writeText(code); setCopiedCode(code); window.setTimeout(() => setCopiedCode(""), 1500); };
   const submitVehicle = (event) => { event.preventDefault(); run(async () => { if (personalVehicleId) await groupsApi.assignPersonalVehicle(modal.groupId, Number(personalVehicleId)); else await vehiclesApi.create({ ...vehicle, group_id: modal.groupId, notes: vehicle.notes || null }); setVehicle(emptyVehicle); setPersonalVehicleId(""); }, "Impossibile aggiungere il veicolo al gruppo."); };
   return (
-    <main className="min-h-screen bg-garage-background px-4 pb-24 pt-7">
-      <div className="mx-auto w-full max-w-lg">
-        <header>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
           <h1 className="text-2xl font-bold text-garage-primary">Gruppi</h1>
           <p className="mt-1 text-sm text-slate-500">Persone e veicoli condivisi.</p>
-        </header>
+        </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setModal("create")}
-            className="rounded-xl bg-garage-primary py-3 text-sm font-bold text-white"
+            className="rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-garage-accent"
           >
-            Crea Gruppo
+            + Crea Gruppo
           </button>
           <button
             type="button"
             onClick={() => setModal("join")}
-            className="rounded-xl border border-garage-accent bg-white py-3 text-sm font-bold text-garage-accent"
+            className="rounded-xl border border-garage-accent bg-white px-4 py-3 text-sm font-bold text-garage-accent shadow-xs transition hover:bg-sky-50"
           >
-            Unisciti a un Gruppo
+            Unisciti con Codice
           </button>
         </div>
+      </header>
 
-        {error && !modal && (
-          <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-        )}
+      {error && !modal && (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
 
-        <section className="mt-6 space-y-4">
-          {loading ? (
-            <p className="text-sm text-slate-500">Caricamento gruppi…</p>
-          ) : (
-            groups.map((group) => {
-              const assigned = vehicles.filter((item) => item.group_id === group.id);
-              return (
-                <article
-                  ref={(node) => {
-                    refs.current[group.id] = node;
-                  }}
-                  key={group.id}
-                  className="scroll-mt-5 space-y-4 rounded-2xl bg-white p-5 shadow-sm"
-                >
+      <section className="space-y-6">
+        {loading ? (
+          <p className="text-sm text-slate-500">Caricamento gruppi…</p>
+        ) : (
+          groups.map((group) => {
+            const assigned = vehicles.filter((item) => item.group_id === group.id);
+            return (
+              <article
+                ref={(node) => {
+                  refs.current[group.id] = node;
+                }}
+                key={group.id}
+                className="scroll-mt-5 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+              >
+                {/* Header Gruppo */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="font-bold text-garage-primary">{group.name}</h2>
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="text-xl font-bold text-garage-primary">{group.name}</h2>
                       {admin(group) && (
-                        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-garage-accent">
+                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-garage-accent">
                           Admin
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">{group.members.length} membri</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {group.members.length} membri • {assigned.length} veicoli associati
+                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                    <span className="font-mono text-xs text-slate-600">{group.invite_code}</span>
+                  <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/60">
+                    <span className="text-xs text-slate-500">Codice invito:</span>
+                    <span className="font-mono text-xs font-bold text-slate-800">{group.invite_code}</span>
                     <button
                       type="button"
                       onClick={() => copy(group.invite_code)}
-                      className="text-xs font-bold text-garage-accent"
+                      className="text-xs font-bold text-garage-accent hover:underline"
                     >
-                      {copiedCode === group.invite_code ? "Copiato" : "Copia"}
+                      {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
                     </button>
                   </div>
+                </div>
 
-                  <div>
-                    <h3 className="text-sm font-bold text-garage-primary">Membri</h3>
-                    <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                {/* Griglia a 2 Colonne su Desktop/Tablet: Membri a Sinistra, Veicoli a Destra */}
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  {/* Colonna Membri */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-garage-primary">Membri ({group.members.length})</h3>
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/40">
                       {group.members.map((item) => (
                         <div key={item.user_id} className="p-3">
                           <div className="flex justify-between gap-2">
@@ -232,12 +242,12 @@ export default function Groups({ selectedGroupId }) {
                       <p className="mt-2 text-sm text-slate-500">Nessun veicolo assegnato.</p>
                     )}
                   </div>
-                </article>
-              );
-            })
-          )}
-        </section>
-      </div>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </section>
 
       {modal && (
         <Modal
@@ -390,6 +400,6 @@ export default function Groups({ selectedGroupId }) {
           )}
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     GOOGLE_REDIRECT_URI: str = "http://localhost:5173/calendar"
+    OAUTHLIB_RELAX_TOKEN_SCOPE: str = "1"
 
 
 settings = Settings()

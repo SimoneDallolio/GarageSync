@@ -352,9 +352,8 @@ export default function Calendar({ onNavigate }) {
   };
 
   return (
-    <main className="min-h-screen bg-garage-background px-4 pb-24 pt-6 md:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* Notifiche ed Errori */}
+    <div className="space-y-6">
+      {/* Notifiche ed Errori */}
         {actionNotice && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm">
             <div className="flex items-center gap-2">
@@ -507,10 +506,12 @@ export default function Calendar({ onNavigate }) {
           </div>
         )}
 
-        {/* 1. Calendario Mensile */}
-        <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-base font-bold text-garage-primary">Mese</h2>
+        {/* Griglia Calendario + Agenda: In colonna su tablet/mobile, Affiancati (2:1) su desktop (lg:) */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
+          {/* 1. Calendario Mensile (2/3 su desktop) */}
+          <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6 lg:col-span-2">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-garage-primary">Mese</h2>
             <span className="text-xs text-slate-400">
               Clicca su un giorno o trascina per prenotare
             </span>
@@ -868,6 +869,6 @@ export default function Calendar({ onNavigate }) {
           </form>
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

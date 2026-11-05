@@ -3,12 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import Modal from "../components/Modal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
-import { groupsApi, vehiclesApi } from "../services/api";
+import { bookingsApi, groupsApi, vehiclesApi } from "../services/api";
 
-const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" }; //struttura inziale vuota per creare veicoli
-const fieldStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15"; //raggruppa classi per formattazione input
+const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" };
+const fieldStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
-// riquadro pulito mostrato quando non ci sono ancora veicoli e gruppi
 function EmptyState({ title, description, children }) {
   return <div className="rounded-2xl bg-white p-5 text-center shadow-sm"><p className="font-semibold text-garage-primary">{title}</p><p className="mt-1 text-sm text-slate-500">{description}</p>{children}</div>;
 }
@@ -17,9 +16,10 @@ export default function Home({ onNavigate }) {
   const { user } = useAuth();
   const [groups, setGroups] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState(null); //indica che finestra modale è aperta: "createGroup", "joinGroup" o "vehicle"
+  const [modal, setModal] = useState(null);
   const [groupName, setGroupName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [vehicle, setVehicle] = useState(EMPTY_VEHICLE);
@@ -30,12 +30,14 @@ export default function Home({ onNavigate }) {
   const loadData = async () => {
     setLoading(true); setError("");
     try {
-      const [groupsResponse, vehiclesResponse] = await Promise.all([
+      const [groupsResponse, vehiclesResponse, bookingsResponse] = await Promise.all([
         groupsApi.list(),
         vehiclesApi.list(),
+        bookingsApi.list().catch(() => ({ data: [] })),
       ]);
       setGroups(groupsResponse.data);
       setVehicles(vehiclesResponse.data);
+      setBookings(bookingsResponse.data || []);
     } catch (requestError) {
       setError(requestError.response?.data?.detail || "Impossibile caricare i dati. Riprova.");
     } finally {
@@ -45,11 +47,16 @@ export default function Home({ onNavigate }) {
 
   useEffect(() => {
     let isMounted = true;
-    Promise.all([groupsApi.list(), vehiclesApi.list()])
-      .then(([groupsRes, vehiclesRes]) => {
+    Promise.all([
+      groupsApi.list(),
+      vehiclesApi.list(),
+      bookingsApi.list().catch(() => ({ data: [] })),
+    ])
+      .then(([groupsRes, vehiclesRes, bookingsRes]) => {
         if (!isMounted) return;
         setGroups(groupsRes.data);
         setVehicles(vehiclesRes.data);
+        setBookings(bookingsRes.data || []);
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -77,43 +84,192 @@ export default function Home({ onNavigate }) {
   };
 
   return (
-    <main className="min-h-screen bg-garage-background">
-      <header className="sticky top-0 z-20 border-b border-slate-100 bg-white px-4 py-3 shadow-sm">
-        <div className="mx-auto flex w-full max-w-lg items-center justify-between">
-          <h1 className="text-lg font-bold text-garage-primary">Ciao, {user?.full_name?.split(" ")[0] || ""}</h1>
-          <button type="button" onClick={() => onNavigate("profile")} className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 p-2 text-garage-primary" aria-label="Apri profilo">
-            <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.5" /><path strokeLinecap="round" d="M4.5 21c.8-4 3.4-6 7.5-6s6.7 2 7.5 6" /></svg>
-          </button>
+    <div className="space-y-6">
+      {/* Intestazione / Saluto Header */}
+      <header className="rounded-2xl bg-white p-4 shadow-xs md:p-6">
+        <div>
+          <h1 className="text-xl font-bold text-garage-primary sm:text-2xl">
+            Ciao, {user?.full_name?.split(" ")[0] || "Utente"}
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+            Benvenuto nel tuo garage condiviso. Controlla i tuoi veicoli e turni.
+          </p>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-lg space-y-7 px-4 py-6">
-        <div className="space-y-7">
-          <section><div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-bold text-garage-primary">I Miei Gruppi</h2>{groups.length > 0 && <button onClick={() => setModal("createGroup")} className="rounded-lg bg-garage-primary px-3 py-2 text-sm font-bold text-white">Crea gruppo</button>}</div>
-            {loading ? <p className="text-sm text-slate-500">Caricamento gruppi…</p> : groups.length ? <div className="space-y-3">{groups.map((group) => { const ownMembership = group.members.find((member) => member.user_id === user?.id); const isAdmin = ownMembership?.role?.toLowerCase() === "admin"; return <article key={group.id} onClick={() => setSelectedGroup(group)} className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition active:scale-[.99]"><div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2"><p className="font-bold text-garage-primary">{group.name}</p>{isAdmin && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-garage-accent">Admin</span>}</div><p className="mt-1 text-sm text-slate-500">{group.members.length} {group.members.length === 1 ? "membro" : "membri"}</p></div><span className="text-slate-400">›</span></div><div className="mt-3 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="font-mono text-xs text-slate-600">Codice: {group.invite_code}</span><button type="button" onClick={(event) => copyInviteCode(event, group.invite_code)} className="text-xs font-bold text-garage-accent">{copiedCode === group.invite_code ? "Copiato" : "Copia"}</button></div></article>; })}</div> : <EmptyState title="Non fai ancora parte di un gruppo" description="Crea un gruppo o usa un codice invito."><div className="mt-4 grid grid-cols-2 gap-2"><button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-3 py-2.5 text-sm font-bold text-white">Crea Gruppo</button><button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-3 py-2.5 text-sm font-bold text-garage-accent">Unisciti con Codice</button></div></EmptyState>}
+
+      {/* Griglia Principale: 2 o 3 colonne su Desktop (>= 1024px) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Colonna Sinistra / Principale (2/3 su desktop): Gruppi e Veicoli */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Sezione Gruppi */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-garage-primary">I Miei Gruppi</h2>
+                <p className="text-xs text-slate-500">I gruppi a cui partecipi o che amministri</p>
+              </div>
+              {groups.length > 0 && (
+                <button
+                  onClick={() => setModal("createGroup")}
+                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
+                >
+                  + Crea gruppo
+                </button>
+              )}
+            </div>
+
+            {loading ? (
+              <p className="text-xs text-slate-400">Caricamento gruppi…</p>
+            ) : groups.length ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {groups.map((group) => {
+                  const ownMembership = group.members.find((member) => member.user_id === user?.id);
+                  const isAdmin = ownMembership?.role?.toLowerCase() === "admin";
+                  return (
+                    <article
+                      key={group.id}
+                      onClick={() => setSelectedGroup(group)}
+                      className="group cursor-pointer rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-slate-200 hover:bg-slate-50"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="font-bold text-slate-800 group-hover:text-garage-primary">{group.name}</p>
+                            {isAdmin && (
+                              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-garage-accent">
+                                Admin
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {group.members.length} {group.members.length === 1 ? "membro" : "membri"}
+                          </p>
+                        </div>
+                        <span className="text-slate-400 transition group-hover:translate-x-0.5">›</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 border border-slate-200/60">
+                        <span className="font-mono text-[11px] text-slate-600">Codice: {group.invite_code}</span>
+                        <button
+                          type="button"
+                          onClick={(event) => copyInviteCode(event, group.invite_code)}
+                          className="text-[11px] font-bold text-garage-accent hover:underline"
+                        >
+                          {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState title="Non fai ancora parte di un gruppo" description="Crea un gruppo per condividere veicoli o usa un codice invito.">
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                    Crea Gruppo
+                  </button>
+                  <button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-4 py-2.5 text-xs font-bold text-garage-accent">
+                    Unisciti con Codice
+                  </button>
+                </div>
+              </EmptyState>
+            )}
           </section>
 
-          <section><div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-bold text-garage-primary">I Miei Veicoli</h2>{vehicles.length > 0 && <button onClick={() => setModal("vehicle")} className="rounded-lg bg-garage-primary px-3 py-2 text-sm font-bold text-white">Aggiungi veicolo</button>}</div>
-            {loading ? <p className="text-sm text-slate-500">Caricamento veicoli…</p> : vehicles.length ? <div className="space-y-3">{vehicles.map((item) => (
-              <article key={item.id} className="rounded-2xl bg-white p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-garage-accent">
-                      <VehicleTypeIcon type={item.vehicle_type} className="h-5 w-5" />
+          {/* Sezione Veicoli */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-garage-primary">I Miei Veicoli</h2>
+                <p className="text-xs text-slate-500">I tuoi mezzi personali e dei gruppi</p>
+              </div>
+              {vehicles.length > 0 && (
+                <button
+                  onClick={() => setModal("vehicle")}
+                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
+                >
+                  + Aggiungi veicolo
+                </button>
+              )}
+            </div>
+
+            {loading ? (
+              <p className="text-xs text-slate-400">Caricamento veicoli…</p>
+            ) : vehicles.length ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {vehicles.map((item) => (
+                  <article key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-slate-200 hover:bg-slate-50">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-garage-accent shadow-xs border border-slate-100">
+                          <VehicleTypeIcon type={item.vehicle_type} className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-800">{item.brand} {item.model}</p>
+                          <p className="mt-0.5 font-mono text-xs text-slate-500">{item.license_plate}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-garage-accent">
+                          {item.group_id ? "Gruppo" : "Personale"}
+                        </span>
+                        <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                          {VEHICLE_TYPE_CONFIG[item.vehicle_type]?.label || "Auto"}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-bold text-garage-primary">{item.brand} {item.model}</p>
-                      <p className="mt-1 font-mono text-sm font-medium text-slate-600">{item.license_plate}</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="Nessun veicolo registrato" description="Aggiungi il tuo primo veicolo al garage.">
+                <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                  Aggiungi Veicolo
+                </button>
+              </EmptyState>
+            )}
+          </section>
+        </div>
+
+        {/* Colonna Destra / Laterale (1/3 su desktop): Prossime Prenotazioni e Scorciatoie */}
+        <div className="space-y-6">
+          {/* Scheda Prossime Prenotazioni */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-garage-primary">Prossimi Turni</h2>
+              <button
+                type="button"
+                onClick={() => onNavigate("calendar")}
+                className="text-xs font-bold text-garage-accent hover:underline"
+              >
+                Calendario →
+              </button>
+            </div>
+
+            {bookings.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-400">
+                Nessuna prenotazione attiva al momento.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {bookings
+                  .slice()
+                  .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
+                  .slice(0, 7)
+                  .map((b) => (
+                    <div key={b.id} className="py-3 text-xs">
+                      <div className="flex items-center justify-between font-semibold text-slate-800">
+                        <span>{b.vehicle_name || `Veicolo #${b.vehicle_id}`}</span>
+                        <span className="text-[10px] text-slate-500 font-normal">
+                          {new Date(b.start_time).toLocaleDateString("it-IT", { month: "short", day: "numeric" })}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-slate-500">
+                        {b.user_full_name || "Utente"} • {new Date(b.start_time).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
                     </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-garage-accent">{item.group_id ? "Gruppo" : "Personale"}</span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                      {VEHICLE_TYPE_CONFIG[item.vehicle_type]?.label || "Auto"}
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}</div> : <EmptyState title="Nessun veicolo registrato" description="Aggiungi il primo veicolo alla tua garage."><button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white">Aggiungi Veicolo</button></EmptyState>}
+                  ))}
+              </div>
+            )}
           </section>
         </div>
       </div>
@@ -277,6 +433,6 @@ export default function Home({ onNavigate }) {
           )}
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

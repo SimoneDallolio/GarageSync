@@ -254,37 +254,39 @@ export default function Vehicles() {
   };
 
   return (
-    <main className="min-h-screen bg-garage-background px-4 pb-28 pt-7">
-      <div className="mx-auto w-full max-w-lg">
-        <header className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-garage-primary">Veicoli</h1>
-            <p className="mt-1 text-sm text-slate-500">Posizione, dettagli e disponibilità.</p>
-          </div>
-          <button
-            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent"
-            onClick={openCreate}
-            type="button"
-          >
-            + Aggiungi
+    <div className="space-y-6">
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-garage-primary">Veicoli</h1>
+          <p className="mt-1 text-sm text-slate-500">Posizione, dettagli e disponibilità.</p>
+        </div>
+        <button
+          className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent"
+          onClick={openCreate}
+          type="button"
+        >
+          + Aggiungi
+        </button>
+      </header>
+
+      {error && !modal && (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      {loading && <p className="text-sm text-slate-500">Caricamento veicoli…</p>}
+
+      {!loading && vehicles.length === 0 && (
+        <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
+          <p className="font-semibold text-garage-primary">Nessun veicolo registrato</p>
+          <p className="mt-1 text-sm text-slate-500">Aggiungi il primo veicolo alla tua garage.</p>
+          <button className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white" onClick={openCreate} type="button">
+            Aggiungi Veicolo
           </button>
-        </header>
+        </div>
+      )}
 
-        {error && !modal && (
-          <p className="mt-5 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-        )}
-
-        <section className="mt-6 space-y-4">
-          {loading && <p className="text-sm text-slate-500">Caricamento veicoli…</p>}
-          {!loading && vehicles.length === 0 && (
-            <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
-              <p className="font-semibold text-garage-primary">Nessun veicolo registrato</p>
-              <p className="mt-1 text-sm text-slate-500">Aggiungi il primo veicolo alla tua garage.</p>
-              <button className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white" onClick={openCreate} type="button">
-                Aggiungi Veicolo
-              </button>
-            </div>
-          )}
+      {/* Griglia responsive dei veicoli: 1 colonna mobile, 2 tablet (md:), 3 desktop (lg:) */}
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {vehicles.map((vehicle) => {
             const group = vehicle.group_id ? groupsById.get(vehicle.group_id) : null;
             const booked = isBookedNow(vehicle.id, bookings);
@@ -362,7 +364,6 @@ export default function Vehicles() {
             );
           })}
         </section>
-      </div>
 
       {modal && (
         <Modal
@@ -439,6 +440,6 @@ export default function Vehicles() {
           )}
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import BottomNav from "../components/BottomNav";
+import DesktopSidebar from "../components/DesktopSidebar";
 import Calendar from "./Calendar";
 import Groups from "./Groups";
 import Home from "./Home";
@@ -30,9 +31,19 @@ export default function Dashboard() {
     );
 
   return (
-    <>
-      <div className="pb-20">{page}</div>
+    <div className="min-h-screen bg-garage-background">
+      {/* Sidebar fissa visibile solo su schermi Tablet/Desktop (>= 768px) */}
+      <DesktopSidebar activeTab={activeTab} onChange={setActiveTab} />
+
+      {/* Contenuto Principale con margine sinistro su schermi md: */}
+      <div className="pb-20 md:pb-10 md:pl-64">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+          {page}
+        </div>
+      </div>
+
+      {/* Barra mobile inferiore visibile solo su schermi piccoli (< 768px) */}
       <BottomNav activeTab={activeTab} onChange={setActiveTab} />
-    </>
+    </div>
   );
 }

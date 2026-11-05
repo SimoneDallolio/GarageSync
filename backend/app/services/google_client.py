@@ -7,8 +7,8 @@ from typing import Any
 
 from app.core.config import settings
 
-# Consente a Google OAuth di gestire scope granulari senza sollevare ScopeChanged
-os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
+# Consente a Google OAuth di gestire scope granulari senza sollevare ScopeChanged.
+os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = settings.OAUTHLIB_RELAX_TOKEN_SCOPE
 
 logger = logging.getLogger("garagesync.google_client")
 
@@ -49,7 +49,6 @@ def get_oauth_flow(scopes: list[str] | None = None) -> Any:
     if not GOOGLE_PACKAGES_AVAILABLE or Flow is None:
         raise RuntimeError("Google SDK non disponibile. Verifica le dipendenze installate.")
 
-    os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
     client_config = {
         "web": {
             "client_id": settings.GOOGLE_CLIENT_ID,

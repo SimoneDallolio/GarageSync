@@ -188,25 +188,26 @@ export default function Profile() {
   const isGmConnected = Boolean(user?.is_gmail_connected ?? isGmailConnected);
 
   return (
-    <main className="min-h-screen bg-garage-background px-4 pb-24 pt-7">
-      <div className="mx-auto w-full max-w-md">
+    <div className="mx-auto max-w-2xl space-y-6">
+      <header>
         <h1 className="text-2xl font-bold text-garage-primary">Profilo</h1>
         <p className="mt-1 text-sm text-slate-500">Gestisci i dati del tuo account e le integrazioni.</p>
+      </header>
 
-        <form className="mt-6 space-y-5" onSubmit={saveProfile}>
-          {error && (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
-          {message && (
-            <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-garage-accent">
-              {message}
-            </p>
-          )}
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-garage-accent">
+          {message}
+        </p>
+      )}
 
-          {/* Dati Personali */}
-          <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <form className="space-y-6" onSubmit={saveProfile}>
+        {/* 1. Dati Personali */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
             <label className="block text-sm font-semibold text-slate-700">
               Nome completo
               <input
@@ -257,8 +258,8 @@ export default function Profile() {
             )}
           </section>
 
-          {/* 1. Card Google Calendar */}
-          <section className="rounded-2xl bg-white p-5 shadow-sm">
+        {/* 3. Card Google Calendar */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <svg className="h-5 w-5 text-garage-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
@@ -370,22 +371,23 @@ export default function Profile() {
             )}
           </section>
 
-          <button
-            disabled={saving}
-            className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white transition hover:bg-garage-accent disabled:opacity-60"
-          >
-            {saving ? "Salvataggio…" : "Salva Modifiche"}
-          </button>
-        </form>
-
+        {/* 5. Salva Modifiche */}
         <button
-          type="button"
-          onClick={logout}
-          className="mt-7 w-full rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"
+          disabled={saving}
+          className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent disabled:opacity-60"
         >
-          Esci dall'account
+          {saving ? "Salvataggio…" : "Salva Modifiche"}
         </button>
-      </div>
-    </main>
+      </form>
+
+      {/* 6. Esci dall'account */}
+      <button
+        type="button"
+        onClick={logout}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"
+      >
+        Esci dall'account
+      </button>
+    </div>
   );
 }

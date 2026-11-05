@@ -26,10 +26,10 @@ const items = [
   { id: "profile", label: "Profilo", Icon: ProfileIcon },
 ];
 
-// Barra mobile: il contenitore interno mantiene la stessa larghezza del contenuto dell'app.
+// Barra mobile: visibile solo su schermi < 768px (md:hidden).
 export default function BottomNav({ activeTab, onChange }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,58,76,0.08)] backdrop-blur">
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,58,76,0.08)] backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-md justify-around px-3 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-2">
         {items.map(({ id, label, Icon }) => {
           const active = id === activeTab;

@@ -22,9 +22,6 @@ services:
       - "8000:8000"
     env_file:
       - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://postgres:abcd1234@db:5432/garagesync_db
-      OAUTHLIB_RELAX_TOKEN_SCOPE: "1"
     volumes:
       - ./backend:/app  # Permette il live-reload quando modifichi il codice
     depends_on:
