@@ -32,6 +32,10 @@ class VehicleCreate(BaseModel):
     license_plate: str = Field(min_length=1, max_length=20)
     vehicle_type: VehicleType = VehicleType.AUTO
     notes: str | None = None
+    fuel_type: str | None = None
+    next_revision_date: datetime | None = None
+    tire_type: str | None = None
+    permissions: list[str] | None = None
     group_id: int | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -48,6 +52,10 @@ class VehicleUpdate(BaseModel):
     license_plate: str | None = Field(default=None, min_length=1, max_length=20)
     vehicle_type: VehicleType | None = None
     notes: str | None = None
+    fuel_type: str | None = None
+    next_revision_date: datetime | None = None
+    tire_type: str | None = None
+    permissions: list[str] | None = None
     # `None` disassocia il veicolo dal gruppo, mantenendo il proprietario.
     group_id: int | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
@@ -57,8 +65,17 @@ class VehicleUpdate(BaseModel):
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
 
 
+class CurrentBookingInfo(BaseModel):
+    """Informazioni sulla prenotazione attualmente attiva per un veicolo."""
+
+    user_id: int
+    user_name: str
+    start_time: datetime
+    end_time: datetime
+
+
 class VehicleOut(BaseModel):
-    """Dati pubblici di un veicolo, senza informazioni riservate aggiuntive."""
+    """Dati pubblici di un veicolo, con stato di disponibilità globale e prenotazione corrente."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -67,13 +84,20 @@ class VehicleOut(BaseModel):
     model: str
     license_plate: str
     vehicle_type: str = "auto"
-    notes: str | None
-    owner_id: int | None
-    group_id: int | None
-    latitude: float | None
-    longitude: float | None
-    location_name: str | None
-    location_updated_at: datetime | None
+    notes: str | None = None
+    fuel_type: str | None = None
+    next_revision_date: datetime | None = None
+    tire_type: str | None = None
+    permissions: list[str] | None = None
+    owner_id: int | None = None
+    group_id: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    location_name: str | None = None
+    location_updated_at: datetime | None = None
+    is_available: bool = True
+    current_booking: CurrentBookingInfo | None = None
+    booked_by_me: bool = False
 
 
 VehicleRead = VehicleOut

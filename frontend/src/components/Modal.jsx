@@ -1,15 +1,21 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Componente Modale riutilizzabile e accessibile per tutta l'applicazione.
  *
  * Caratteristiche:
- * - z-[9999] per sovrapporsi in modo sicuro a mappe Leaflet e header sticky.
- * - Chiusura alla pressione del tasto ESC.
- * - Backdrop con sfocatura e animazione di dissolvenza.
- * - Layout responsive: bottom sheet su mobile, modale centrata su desktop.
+ * - Rendering tramite createPortal direttamente in document.body per garantire
+ *   che l'overlay copra al 100% l'intero viewport senza ereditare padding,
+ *   margini o contesti di stacking dal container padre.
+ * - Backdrop a schermo intero fixed inset-0 z-50 bg-black/60 backdrop-blur-sm.
+ * - Wrapper di posizionamento flex items-end sm:items-center justify-center p-0 sm:p-4.
+ * - Blocco dello scroll sul body (`overflow-hidden`) a modale aperta per evitare
+ *   strisce o barre di scorrimento anomale.
+ * - Chiusura tramite ESC e click all'esterno.
  */
 export default function Modal({ title, children, onClose, maxWidth = "max-w-lg" }) {
+  // Gestione tasto Escape
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
@@ -20,20 +26,31 @@ export default function Modal({ title, children, onClose, maxWidth = "max-w-lg" 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  return (
+  // Disabilita lo scroll della pagina sottostante quando il modale è aperto
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, []);
+
+  const modalContent = (
     <div
       aria-modal="true"
-      className="fixed inset-0 z-[9999] grid place-items-end bg-slate-950/40 backdrop-blur-sm transition-opacity sm:place-items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
-      onClick={(e) => {
-        // Chiude la modale se si clicca all'esterno del contenitore
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
     >
+      {/* Backdrop / Overlay scuro che copre l'intero viewport */}
       <div
-        className={`max-h-[92vh] w-full ${maxWidth} overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl`}
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Contenitore effettivo del Modale */}
+      <div
+        className={`relative z-50 max-h-[92vh] w-full ${maxWidth} overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -51,4 +68,8 @@ export default function Modal({ title, children, onClose, maxWidth = "max-w-lg" 
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

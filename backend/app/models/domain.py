@@ -3,7 +3,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.session import Base
@@ -93,6 +93,10 @@ class Vehicle(Base):
     license_plate = Column(String(20), unique=True, index=True, nullable=False)
     vehicle_type = Column(String(20), default="auto", nullable=False)
     notes = Column(Text, nullable=True)
+    fuel_type = Column(String(50), nullable=True)
+    next_revision_date = Column(DateTime, nullable=True)
+    tire_type = Column(String(50), nullable=True)
+    permissions = Column(JSON, nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=True)
     # Posizione opzionale, pronta per la visualizzazione su OpenStreetMap.
