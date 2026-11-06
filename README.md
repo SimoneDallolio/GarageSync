@@ -14,7 +14,7 @@ L'applicazione è interamente containerizzata tramite Docker Compose e si artico
 - **Mappe & Geolocalizzazione:** [Leaflet](https://leafletjs.com/) e `react-leaflet` su cartografia libera [OpenStreetMap](https://www.openstreetmap.org/) con posizionamento GPS e geocoding inverso.
 - **Integrazione Google Workspace (Calendar & Gmail):** Google APIs Client Library (`google-auth`, `google-auth-oauthlib`, `google-api-python-client`) con flusso OAuth 2.0 per sincronizzare automaticamente le prenotazioni su Google Calendar e inviare notifiche email ai membri del gruppo tramite Gmail API.
 - **Amministrazione DB:** [pgAdmin 4](https://www.pgadmin.org/) interfaccia grafica web integrata per ispezione e query sul database.
-- **Logging Centralizzato:** Logger rotativo (`backend/app/logs/app.log`) affiancato da output su console standard per monitoraggio via `docker compose logs`.
+- **Logging & Osservabilità (Stack PLG):** I log applicativi sono emessi su `stdout` in formato strutturato e raccolti tramite **Promtail**, aggregati da **Loki** e visualizzati/interrogati su dashboard interattive **Grafana**.
 
 ---
 
@@ -24,9 +24,12 @@ L'applicazione è interamente containerizzata tramite Docker Compose e si artico
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine + Compose) installato e in esecuzione.
 
 ### 1. Configurazione Variabili d'Ambiente
-Crea il file `.env` all'interno della cartella `backend/` partendo dal template:
+Crea il file `.env` all'interno della cartella `backend/`:
 ```bash
-cp backend/.env.example backend/.env
+# Esempio configurazione backend/.env
+DATABASE_URL=postgresql://postgres:abcd1234@db:5432/garagesync_db
+SECRET_KEY=secret_key_molto_lunga_e_sicura
+ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
 ### 2. Build e Avvio dei Container
@@ -61,6 +64,8 @@ Dati di test predefiniti:
 | **Swagger UI** | [http://localhost:8000/docs](http://localhost:8000/docs) | Documentazione interattiva API |
 | **Database PostgreSQL** | `localhost:5432` | Database relazionale |
 | **pgAdmin 4** | [http://localhost:8080](http://localhost:8080) | Gestore grafico database |
+| **Grafana (Logs UI)** | [http://localhost:3000](http://localhost:3000) | Dashboard e analisi log (admin / admin) |
+| **Loki** | [http://localhost:3100](http://localhost:3100) | Endpoint aggregatore log Loki |
 
 ---
 
