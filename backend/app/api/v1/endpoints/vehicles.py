@@ -1,6 +1,3 @@
-from datetime import datetime, timezone
-import zoneinfo
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -9,44 +6,20 @@ from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.domain import Booking, Group, GroupMember, GroupRole, User, Vehicle
 from app.schemas.vehicle import CurrentBookingInfo, VehicleCreate, VehicleOut, VehicleUpdate
+from app.utils.datetime import utc_now
 
 
 router = APIRouter(prefix="/vehicles", tags=["vehicles"])
 
 
-def get_current_timestamps() -> list[datetime]:
-    """Restituisce i timestamp correnti rappresentativi per il confronto nel DB.
-
-    Nel database le date possono essere state serializzate in UTC oppure nell'orario
-    locale dell'utente (es. Europe/Rome GMT+1). Includendo sia UTC naive sia local naive,
-    il confronto trova in modo deterministico qualsiasi prenotazione in corso.
-    """
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-    timestamps = [now_utc]
-    try:
-        rome_tz = zoneinfo.ZoneInfo("Europe/Rome")
-        now_rome = datetime.now(timezone.utc).astimezone(rome_tz).replace(tzinfo=None)
-        if now_rome not in timestamps:
-            timestamps.append(now_rome)
-    except Exception:
-        pass
-    now_sys = datetime.now()
-    if now_sys not in timestamps:
-        timestamps.append(now_sys)
-    return timestamps
-
-
 def build_active_booking_condition(vehicle_id_expr):
-    """Costruisce il filtro SQLAlchemy per trovare una prenotazione attiva in questo istante."""
-    conditions = []
-    for ts in get_current_timestamps():
-        conditions.append(
-            and_(
-                Booking.start_time <= ts,
-                Booking.end_time >= ts,
-            )
-        )
-    return and_(vehicle_id_expr, or_(*conditions))
+    """Costruisce il filtro SQLAlchemy per trovare una prenotazione attiva."""
+    current_time = utc_now()
+    return and_(
+        vehicle_id_expr,
+        Booking.start_time <= current_time,
+        Booking.end_time >= current_time,
+    )
 
 
 def build_vehicle_out(vehicle: Vehicle, active_booking: Booking | None, current_user_id: int) -> VehicleOut:
@@ -164,7 +137,7 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             longitude=payload.longitude,
             location_name=payload.location_name,
             location_updated_at=(
-                datetime.utcnow()
+                utc_now()
                 if payload.latitude is not None and payload.longitude is not None
                 else None
             ),
@@ -199,7 +172,7 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             longitude=payload.longitude,
             location_name=payload.location_name,
             location_updated_at=(
-                datetime.utcnow()
+                utc_now()
                 if payload.latitude is not None and payload.longitude is not None
                 else None
             ),
@@ -315,7 +288,7 @@ def update_vehicle(
             value = value.value
         setattr(vehicle, field, value)
     if {"latitude", "longitude", "location_name"}.intersection(updates):
-        vehicle.location_updated_at = datetime.utcnow()
+        vehicle.location_updated_at = utc_now()
     db.commit()
     db.refresh(vehicle)
 

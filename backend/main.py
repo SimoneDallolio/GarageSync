@@ -60,7 +60,7 @@ async def log_http_request(request: Request, call_next) -> Response:
         response = await call_next(request)
     except Exception:
         elapsed_ms = (perf_counter() - started_at) * 1_000
-        # logger.exception include automaticamente il traceback completo nel file.
+        # logger.exception include automaticamente il traceback completo nello stream.
         logger.exception(
             "Eccezione non gestita | method=%s url=%s client_ip=%s duration_ms=%.2f",
             request.method,

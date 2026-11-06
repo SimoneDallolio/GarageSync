@@ -1,5 +1,8 @@
 # Python / Backend
 __pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 *.py[cod]
 .venv/
 venv/
@@ -8,6 +11,7 @@ venv/
 # Node.js / Frontend
 node_modules/
 dist/
+build/
 .npm
 
 # Variabili d'ambiente e dati locali

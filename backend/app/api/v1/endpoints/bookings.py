@@ -9,6 +9,7 @@ from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.domain import Booking, GroupMember, GroupRole, User, Vehicle
 from app.schemas.booking import BookingCreate, BookingOut, normalize_datetime
+from app.utils.datetime import utc_now
 
 logger = logging.getLogger("garagesync.bookings")
 
@@ -80,7 +81,7 @@ def create_booking(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="L'orario di fine deve essere successivo all'orario di inizio.",
         )
-    if payload.start_time < datetime.utcnow():
+    if payload.start_time < utc_now():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Non è possibile creare prenotazioni nel passato.",

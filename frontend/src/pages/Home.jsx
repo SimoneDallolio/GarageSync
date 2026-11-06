@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import Modal from "../components/Modal";
+import GroupDetailsModal from "../components/modals/GroupDetailsModal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
 import { bookingsApi, groupsApi, vehiclesApi } from "../services/api";
@@ -274,7 +275,16 @@ export default function Home({ onNavigate }) {
         </div>
       </div>
 
-      {selectedGroup && <Modal title={selectedGroup.name} onClose={() => setSelectedGroup(null)}><div className="space-y-4"><div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2"><span className="font-mono text-sm text-slate-600">{selectedGroup.invite_code}</span><button type="button" onClick={(event) => copyInviteCode(event, selectedGroup.invite_code)} className="text-sm font-bold text-garage-accent">{copiedCode === selectedGroup.invite_code ? "Copiato" : "Copia codice"}</button></div><div><h3 className="text-sm font-bold text-garage-primary">Membri</h3><div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100">{selectedGroup.members.map((member) => <div key={member.user_id} className="flex items-center justify-between gap-3 p-3"><div><p className="text-sm font-semibold text-slate-700">{member.full_name}</p><p className="text-xs text-slate-500">{member.email}</p></div><span className="text-xs font-bold text-garage-accent">{member.role}</span></div>)}</div></div><button type="button" onClick={() => { const groupId = selectedGroup.id; setSelectedGroup(null); onNavigate("groups", groupId); }} className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm hover:bg-garage-accent">Gestisci Gruppo</button></div></Modal>}
+      <GroupDetailsModal
+        group={selectedGroup}
+        copiedCode={copiedCode}
+        onClose={() => setSelectedGroup(null)}
+        onCopyCode={copyInviteCode}
+        onManage={(groupId) => {
+          setSelectedGroup(null);
+          onNavigate("groups", groupId);
+        }}
+      />
 
       {/* rendering condizionale della modale */}
       {modal && (

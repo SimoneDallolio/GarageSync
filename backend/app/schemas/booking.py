@@ -1,15 +1,10 @@
 """Schemi Pydantic per le prenotazioni e la vista calendario."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from pydantic import BaseModel, field_validator
 
-
-def normalize_datetime(value: datetime) -> datetime:
-    """Conserva tutte le date nel DB come UTC senza fuso orario implicito."""
-    if value.tzinfo is not None:
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
-    return value
+from app.utils.datetime import normalize_datetime
 
 
 class BookingCreate(BaseModel):

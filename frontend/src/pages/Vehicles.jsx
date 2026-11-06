@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Modal from "../components/Modal";
 import VehicleMap, { VehicleLocationPicker } from "../components/VehicleMap";
+import VehicleFormModal from "../components/modals/VehicleFormModal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
+import { DEFAULT_VEHICLE_SPECS, INPUT_STYLE } from "../components/vehicleConstants";
 import { useAuth } from "../context/AuthContext";
 import {
   bookingsApi,
@@ -10,7 +12,6 @@ import {
   vehiclesApi,
 } from "../services/api";
 
-const INPUT_STYLE = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 const EMPTY_VEHICLE = {
   brand: "",
   model: "",
@@ -47,7 +48,7 @@ export default function Vehicles() {
     location_name: "",
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -64,33 +65,11 @@ export default function Vehicles() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    Promise.all([
-      groupsApi.list(),
-      vehiclesApi.list(),
-      bookingsApi.list(),
-    ])
-      .then(([groupsResponse, vehiclesResponse, bookingsResponse]) => {
-        if (!isMounted) return;
-        setGroups(groupsResponse.data);
-        setVehicles(vehiclesResponse.data);
-        setBookings(bookingsResponse.data);
-      })
-      .catch((requestError) => {
-        if (!isMounted) return;
-        setError(requestError.response?.data?.detail || "Impossibile caricare i veicoli.");
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const groupsById = useMemo(
     () => new Map(groups.map((group) => [group.id, group])),
@@ -375,19 +354,19 @@ export default function Vehicles() {
                       <div>
                         <span className="block font-semibold text-slate-500">Carburante</span>
                         <span className="font-medium text-slate-800 capitalize">
-                          {vehicle.fuel_type || "N.D."}
+                          {vehicle.fuel_type || DEFAULT_VEHICLE_SPECS.fuel}
                         </span>
                       </div>
                       <div>
                         <span className="block font-semibold text-slate-500">Gomme</span>
                         <span className="font-medium text-slate-800 capitalize">
-                          {vehicle.tire_type || "Non specificate"}
+                          {vehicle.tire_type || DEFAULT_VEHICLE_SPECS.tires}
                         </span>
                       </div>
                       <div>
                         <span className="block font-semibold text-slate-500">Prossima Revisione</span>
                         <span className="font-medium text-slate-800">
-                          {vehicle.next_revision_date ? formatDate(vehicle.next_revision_date) : "Non impostata"}
+                          {vehicle.next_revision_date ? formatDate(vehicle.next_revision_date) : DEFAULT_VEHICLE_SPECS.revision}
                         </span>
                       </div>
                     </div>
@@ -397,14 +376,14 @@ export default function Vehicles() {
                       <span className="pt-0.5">
                         {vehicle.permissions && vehicle.permissions.length > 0
                           ? vehicle.permissions.join(", ")
-                          : <span className="italic text-gray-400">Nessun permesso inserito</span>}
+                          : <span className="italic text-gray-400">{DEFAULT_VEHICLE_SPECS.permissions}</span>}
                       </span>
                     </div>
 
                     <div className="border-t border-slate-200/60 pt-2">
                       <span className="mb-0.5 block font-semibold text-slate-500">Note</span>
                       <p className="whitespace-pre-wrap leading-relaxed text-slate-700">
-                        {vehicle.notes || <span className="italic text-gray-400">Nessuna nota presente</span>}
+                        {vehicle.notes || <span className="italic text-gray-400">{DEFAULT_VEHICLE_SPECS.notes}</span>}
                       </p>
                     </div>
                   </div>
@@ -413,7 +392,7 @@ export default function Vehicles() {
                 <div className="mt-4 flex w-full flex-col gap-2 2xl:flex-row">
                   {canEdit && (
                     <button
-                      className="w-full flex-1 justify-center rounded-xl border border-garage-accent px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50 2xl:w-auto"
+                      className="flex-1 justify-center rounded-xl border border-garage-accent px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50 2xl:w-auto"
                       onClick={() => openLocation(vehicle)}
                       type="button"
                     >
@@ -456,110 +435,16 @@ export default function Vehicles() {
           {error && <p className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           {(modal === "create" || modal === "edit") && (
-            <form className="space-y-4" onSubmit={submitVehicle}>
-              <input autoFocus className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, brand: event.target.value })} placeholder="Marca" required value={vehicleForm.brand} />
-              <input className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, model: event.target.value })} placeholder="Modello" required value={vehicleForm.model} />
-              <input className={INPUT_STYLE} onChange={(event) => setVehicleForm({ ...vehicleForm, license_plate: event.target.value })} placeholder="Targa" required value={vehicleForm.license_plate} />
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Tipologia Veicolo
-                </label>
-                <select
-                  className={INPUT_STYLE}
-                  value={vehicleForm.vehicle_type}
-                  onChange={(event) => setVehicleForm({ ...vehicleForm, vehicle_type: event.target.value })}
-                >
-                  <option value="auto">Auto</option>
-                  <option value="furgone">Furgone</option>
-                  <option value="biciclo">Biciclo</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Tipo Carburante
-                  </label>
-                  <select
-                    className={INPUT_STYLE}
-                    value={vehicleForm.fuel_type}
-                    onChange={(event) => setVehicleForm({ ...vehicleForm, fuel_type: event.target.value })}
-                  >
-                    <option value="">Non specificato</option>
-                    <option value="benzina">Benzina</option>
-                    <option value="diesel">Diesel</option>
-                    <option value="gpl">GPL</option>
-                    <option value="metano">Metano</option>
-                    <option value="elettrica">Elettrica</option>
-                    <option value="ibrida">Ibrida</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Tipologia Gomme
-                  </label>
-                  <select
-                    className={INPUT_STYLE}
-                    value={vehicleForm.tire_type}
-                    onChange={(event) => setVehicleForm({ ...vehicleForm, tire_type: event.target.value })}
-                  >
-                    <option value="">Non specificato</option>
-                    <option value="estive">Estive</option>
-                    <option value="invernali">Invernali</option>
-                    <option value="quattro_stagioni">4 Stagioni</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Prossima Revisione / Tagliando
-                  </label>
-                  <input
-                    type="date"
-                    className={INPUT_STYLE}
-                    value={vehicleForm.next_revision_date}
-                    onChange={(event) => setVehicleForm({ ...vehicleForm, next_revision_date: event.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Gruppo di assegnazione
-                  </label>
-                  <select
-                    className={INPUT_STYLE}
-                    disabled={modal === "edit" && selectedVehicle?.owner_id !== user?.id}
-                    onChange={(event) => setVehicleForm({ ...vehicleForm, group_id: event.target.value })}
-                    value={vehicleForm.group_id}
-                  >
-                    <option value="">Veicolo personale</option>
-                    {groups.map((group) => <option key={group.id} value={group.id}>Gruppo: {group.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Permessi ZTL / Accessi (separati da virgola)
-                </label>
-                <input
-                  type="text"
-                  className={INPUT_STYLE}
-                  placeholder="Es. ZTL Centro, Park Saffi, Area C"
-                  value={vehicleForm.permissions}
-                  onChange={(event) => setVehicleForm({ ...vehicleForm, permissions: event.target.value })}
-                />
-              </div>
-
-              {modal === "edit" && selectedVehicle?.owner_id !== user?.id && (
-                <p className="text-xs text-slate-500">L'assegnazione è modificabile solo dal proprietario del veicolo.</p>
-              )}
-              <textarea className={`${INPUT_STYLE} h-20 py-2.5`} onChange={(event) => setVehicleForm({ ...vehicleForm, notes: event.target.value })} placeholder="Note aggiuntive (facoltative)" value={vehicleForm.notes} />
-              <button className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white disabled:opacity-60" disabled={saving}>
-                {saving ? "Salvataggio…" : modal === "create" ? "Aggiungi Veicolo" : "Salva modifiche"}
-              </button>
-            </form>
+            <VehicleFormModal
+              mode={modal}
+              groups={groups}
+              userId={user?.id}
+              selectedVehicle={selectedVehicle}
+              vehicleForm={vehicleForm}
+              saving={saving}
+              onSubmit={submitVehicle}
+              onChange={(field, value) => setVehicleForm((current) => ({ ...current, [field]: value }))}
+            />
           )}
 
           {modal === "location" && (

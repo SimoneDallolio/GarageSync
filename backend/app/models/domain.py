@@ -1,12 +1,12 @@
 """Modelli SQLAlchemy e relazioni del dominio GarageSync."""
 
 import enum
-from datetime import datetime
 
 from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.session import Base
+from app.utils.datetime import utc_now
 
 
 class GroupRole(str, enum.Enum):
@@ -30,7 +30,7 @@ class GroupMember(Base):
     
     notify_on_booking = Column(Boolean, default=True) # PRESPOSIZIONE FUTURA: Preferenze per notifiche via Email/API
 
-    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    joined_at = Column(DateTime, default=utc_now, nullable=False)
 
     user = relationship("User", back_populates="group_associations")
     group = relationship("Group", back_populates="member_associations")
@@ -45,7 +45,7 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
     google_tokens = Column(Text, nullable=True)  # JSON serializzato dei token OAuth2
     google_access_token = Column(Text, nullable=True)
     google_refresh_token = Column(Text, nullable=True)
@@ -66,20 +66,12 @@ class Group(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
     invite_code = Column(String(64), unique=True, index=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     member_associations = relationship(
         "GroupMember", back_populates="group", cascade="all, delete-orphan"
     )
     vehicles = relationship("Vehicle", back_populates="group", cascade="all, delete-orphan")
-
-
-class VehicleType(str, enum.Enum):
-    """Tipologie di veicolo supportate da GarageSync."""
-
-    AUTO = "auto"
-    FURGONE = "furgone"
-    BICICLO = "biciclo"
 
 
 class Vehicle(Base):
@@ -120,7 +112,7 @@ class Booking(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
     google_event_id = Column(String(255), nullable=True, index=True)
 
     vehicle = relationship("Vehicle", back_populates="bookings")
