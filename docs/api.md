@@ -1,6 +1,8 @@
 # Documentazione API e Integrazione Google (Calendar & Gmail)
 
-Questo documento approfondisce le API REST di GarageSync, con particolare focus sui flussi di autenticazione OAuth 2.0 per Google Calendar, le notifiche tramite Gmail API, la gestione veicoli per tipologia e le preferenze utente.
+[← Torna al README principale](../README.md)
+
+---
 
 Tutte le API REST sono versionate con il prefisso `/api/v1` ed è possibile consultarle in formato interattivo su Swagger UI all'indirizzo [http://localhost:8000/docs](http://localhost:8000/docs).
 

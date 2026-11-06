@@ -1,4 +1,4 @@
-import logoImg from "../assets/logo.png";
+import logo from "../assets/logo.png";
 
 function HomeIcon({ active }) {
   return (
@@ -59,7 +59,7 @@ export default function DesktopSidebar({ activeTab, onChange }) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white shadow-xs md:flex">
       {/* Brand & Logo */}
       <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-6">
-        <img src={logoImg} alt="GarageSync Logo" className="h-8 w-auto object-contain" />
+        <img src={logo} alt="GarageSync Logo" className="h-8 w-auto object-contain" />
         <div>
           <span className="text-base font-black tracking-tight text-garage-primary">GarageSync</span>
           <span className="block text-[11px] font-medium text-slate-400">Piattaforma Veicoli</span>

@@ -1,1 +1,0 @@
-"""Router REST dell'applicazione."""

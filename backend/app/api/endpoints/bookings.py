@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.v1.endpoints.vehicles import can_access_vehicle, get_vehicle_or_404
+from app.api.endpoints.vehicles import can_access_vehicle, get_vehicle_or_404
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.domain import Booking, GroupMember, GroupRole, User, Vehicle

@@ -6,11 +6,11 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api.v1.endpoints.auth import router as auth_router
-from app.api.v1.endpoints.bookings import router as bookings_router
-from app.api.v1.endpoints.groups import router as groups_router
-from app.api.v1.endpoints.users import router as users_router
-from app.api.v1.endpoints.vehicles import router as vehicles_router
+from app.api.endpoints.auth import router as auth_router
+from app.api.endpoints.bookings import router as bookings_router
+from app.api.endpoints.groups import router as groups_router
+from app.api.endpoints.users import router as users_router
+from app.api.endpoints.vehicles import router as vehicles_router
 from app.core.logging_config import setup_logging
 from app.db.init_db import init_db
 

@@ -1,6 +1,8 @@
 # Variabili d'Ambiente e Configurazione — GarageSync
 
-Questo documento descrive tutte le variabili d'ambiente utilizzate da GarageSync per il backend FastAPI, il database PostgreSQL, pgAdmin 4 e l'integrazione Google Workspace (Calendar & Gmail API).
+[← Torna al README principale](../README.md)
+
+---
 
 ---
 
