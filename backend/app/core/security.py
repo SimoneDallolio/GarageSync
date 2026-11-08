@@ -47,7 +47,7 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
     expiration = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    payload.update({"exp": expiration})
+    payload.update({"exp": expiration}) # Aggiorna il payload con la data di scadenza in UTC
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
@@ -74,14 +74,14 @@ def get_current_user(
 
     try:
         # Il token è valido solo se firma, algoritmo e data di scadenza coincidono.
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        subject = payload.get("sub")
-        user_id = int(subject)
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM]) #verifica che il token sia stato generato dal mio backend con SECRET_KEY
+        subject = payload.get("sub") # Recupera l'ID dell'utente dal campo sub (subject) del payload del token
+        user_id = int(subject) #salvo l'id in user_id
     except (InvalidTokenError, TypeError, ValueError):
         raise credentials_exception from None
 
     # Il controllo sul DB gestisce account cancellati dopo l'emissione del token.
-    user = db.get(User, user_id)
+    user = db.get(User, user_id) #query per controllare se non è stato camcellato dal db
     if user is None:
         raise credentials_exception
     return user

@@ -52,8 +52,8 @@ Approfondimenti tecnici e guide dettagliate disponibili nella cartella [`docs/`]
 - 🏗️ **[Architettura e Tech Stack](docs/architecture.md):**  
   Panoramica strutturale del progetto, diagramma architetturale, design del backend asincrono FastAPI e dell'interfaccia React responsive multi-device.
 
-- 🗄️ **[Database e Modelli](docs/database.md):**  
-  Schema Entity-Relationship, struttura delle tabelle PostgreSQL, logica di calcolo della disponibilità globale e metadati avanzati dei veicoli (carburante, revisione, pneumatici, permessi).
+- 🗄️ **[Database, Modelli & Migrazioni (Alembic)](docs/database.md):**  
+  Schema Entity-Relationship, struttura delle tabelle PostgreSQL, metadati estesi dei veicoli, calcolo della disponibilità in tempo reale e gestione delle migrazioni con **Alembic** e `entrypoint.sh`.
 
 - 📊 **[Logging & Monitoring (PLG)](docs/logging_plg.md):**  
   Guida all'integrazione di Promtail, Loki e Grafana per la raccolta in tempo reale dei log applicativi emessi su `stdout` ed esempi di query LogQL.

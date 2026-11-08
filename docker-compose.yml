@@ -12,6 +12,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d garagesync_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   # Service 2: Backend FastAPI
   backend:
@@ -20,12 +25,15 @@ services:
     restart: always
     ports:
       - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:abcd1234@db:5432/garagesync_db
     env_file:
       - ./backend/.env
     volumes:
       - ./backend:/app  # Permette il live-reload quando modifichi il codice
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   # Service 3: Frontend React/Vite
   frontend:

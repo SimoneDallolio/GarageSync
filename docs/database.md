@@ -127,4 +127,91 @@ class VehicleOut(BaseModel):
 
 ---
 
+## 🔄 Gestione Database & Migrazioni (Alembic)
+
+GarageSync utilizza **[Alembic](https://alembic.sqlalchemy.org/)** come framework ufficiale per il versionamento e l'evoluzione dello schema relazionale su PostgreSQL. Questo approccio sostituisce interamente script DDL manuali o patch SQL inline, garantendo migrazioni tracciate, riproducibili e sicure tra ambienti di sviluppo, test e produzione.
+
+### 1. Architettura e Integrazione
+- **Pydantic Settings (`DATABASE_URL`):** In `backend/alembic/env.py`, la stringa di connessione viene letta a runtime direttamente da `app.core.config.settings.DATABASE_URL`. Non esistono credenziali o URL cablati staticamente in `alembic.ini`.
+- **Rilevamento Modelli (`Base.metadata`):** `env.py` carica l'istanza `Base.metadata` da `app.models.domain`, permettendo il confronto automatico (*autogenerate*) tra lo stato dei modelli Python e lo schema effettivo del database PostgreSQL.
+- **Orchestrazione Docker (`entrypoint.sh`):** All'avvio del container `garagesync_backend`, lo script di bootstrap `entrypoint.sh` garantisce la corretta sequenza di inizializzazione.
+
+### 2. Diagramma del Ciclo di Avvio
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Docker as Docker Compose
+    participant Entry as entrypoint.sh
+    participant DB as PostgreSQL (Port 5432)
+    participant Alembic as Alembic Engine
+    participant Uvicorn as Uvicorn (FastAPI)
+
+    Docker->>Entry: Avvio Container (garagesync_backend)
+    activate Entry
+
+    loop Polling Connessione (fino a 30 tentativi)
+        Entry->>DB: Handshake socket / psycopg2.connect()
+        alt DB non pronto
+            DB-->>Entry: Errore connessione (attesa 1s)
+        else DB pronto (Healthy)
+            DB-->>Entry: Connessione riuscita
+        end
+    end
+
+    Note over Entry,Alembic: Applicazione Migrazioni Schema
+    Entry->>Alembic: alembic upgrade head
+    activate Alembic
+    Alembic->>DB: Verifica tabella alembic_version
+    Alembic->>DB: Esecuzione DDL revisioni pendenti
+    DB-->>Alembic: Schema sincronizzato
+    deactivate Alembic
+
+    Note over Entry,Uvicorn: Avvio Server Applicativo
+    Entry->>Uvicorn: exec uvicorn main:app --host 0.0.0.0 --port 8000
+    deactivate Entry
+    activate Uvicorn
+    Uvicorn-->>Docker: API attiva e pronta (Port 8000)
+```
+
+### 3. Guida Operativa per Sviluppatori (CLI Cheatsheet)
+
+Tutti i comandi di migrazione possono essere eseguiti direttamente tramite Docker Compose senza installare dipendenze Python sull'host:
+
+#### Generare una nuova migrazione dopo aver modificato i modelli SQLAlchemy
+Quando modifichi un modello in `backend/app/models/domain.py`, genera lo script di migrazione automatico con:
+```bash
+docker compose exec backend alembic revision --autogenerate -m "descrizione_della_modifica"
+```
+Lo script generato sarà visibile e modificabile in `backend/alembic/versions/`.
+
+#### Applicare le migrazioni al database
+Allinea il database all'ultima revisione disponibile:
+```bash
+docker compose exec backend alembic upgrade head
+```
+*(Nota: questo comando viene eseguito automaticamente da `entrypoint.sh` ad ogni riavvio del container backend).*
+
+#### Rollback / Downgrade di una revisione
+Per annullare l'ultima migrazione applicata:
+```bash
+docker compose exec backend alembic downgrade -1
+```
+Per tornare a una revisione specifica tramite hash:
+```bash
+docker compose exec backend alembic downgrade <revision_id>
+```
+
+#### Verificare lo stato corrente e la cronologia
+Per visualizzare la revisione attualmente applicata sul database:
+```bash
+docker compose exec backend alembic current
+```
+Per visualizzare l'intera cronologia delle revisioni:
+```bash
+docker compose exec backend alembic history --verbose
+```
+
+---
+
 [← Torna al README principale](../README.md)

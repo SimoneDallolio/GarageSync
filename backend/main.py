@@ -24,13 +24,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+# iniziallizzazione dell'app FastAPI con titolo, versione e descrizione
 app = FastAPI(
     title="GarageSync API",
     version="1.0.0",
     description="API per la gestione di veicoli, gruppi e prenotazioni.",
     lifespan=lifespan,
 )
-
+# Configurazione del middleware CORS per consentire richieste da origini specifiche
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:3000"],
@@ -53,6 +54,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
 @app.middleware("http")
 async def log_http_request(request: Request, call_next) -> Response:
     """Registra un solo riepilogo per API e il traceback per errori imprevisti."""
+    """call_next è la funzione che esegue la richiesta e restituisce la risposta."""
     started_at = perf_counter()
     client_ip = request.client.host if request.client else "unknown"
 
@@ -98,7 +100,7 @@ app.include_router(vehicles_router, prefix="/api/v1")
 def root_redirect() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
-
+#modo per sapere se il servizio è attivo, utile per i container docker e i load balancer
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
