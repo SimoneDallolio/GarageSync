@@ -13,17 +13,17 @@ def validate_bcrypt_password_length(password: str) -> str:
 
 
 class UserCreate(BaseModel):
-    """Payload necessario per registrare un nuovo utente."""
+    """Payload necessario per registrare un nuovo utente. Usato nella POST /users."""
 
-    email: EmailStr
+    email: EmailStr #convalida che sia una email valida
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)
 
-    _validate_password_length = field_validator("password")(validate_bcrypt_password_length)
+    _validate_password_length = field_validator("password")(validate_bcrypt_password_length) # Convalida la lunghezza della password
 
 
 class UserLogin(BaseModel):
-    """Credenziali inviate per l'accesso."""
+    """Credenziali inviate per l'accesso. Usato nella POST /login."""
 
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
@@ -32,7 +32,7 @@ class UserLogin(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    """Campi aggiornabili dall'utente autenticato nel proprio profilo."""
+    """Campi aggiornabili dall'utente autenticato nel proprio profilo. Usato nella PATCH /users/me."""
 
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
@@ -53,13 +53,13 @@ class UserUpdate(BaseModel):
 
 
 class UserPreferencesUpdate(BaseModel):
-    """Payload per aggiornare le preferenze di notifica dell'utente."""
+    """Payload per aggiornare le preferenze di notifica dell'utente. Usato nella PATCH /users/me/preferences."""
 
     email_notifications_enabled: bool
 
 
 class UserOut(BaseModel):
-    """Rappresentazione pubblica di un utente, senza password."""
+    """Rappresentazione pubblica di un utente, senza password. e chiavi segrete. Usato nelle risposte GET /users e GET /users/me."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -76,6 +76,7 @@ class UserOut(BaseModel):
     is_gmail_connected: bool = False
     email_notifications_enabled: bool = True
 
+    #calcolo dinamico dello stato di connessione a Google Calendar e Gmail in base ai token e alle preferenze dell'utente
     @model_validator(mode="after")
     def compute_google_connected(self) -> "UserOut":
         """Determina automaticamente lo stato di connessione per Google Calendar e Gmail."""
@@ -85,21 +86,21 @@ class UserOut(BaseModel):
             or self.google_tokens
         )
         scopes = []
-        if self.google_tokens:
-            try:
+        if self.google_tokens: # Se ci sono token di Google
+            try: # Prova a caricare i token come JSON
                 import json
 
                 t_data = json.loads(self.google_tokens)
-                raw_s = t_data.get("scopes") or []
-                if isinstance(raw_s, str):
+                raw_s = t_data.get("scopes") or [] # Recupera i scopes dai token, se presenti
+                if isinstance(raw_s, str): # Se gli scopes sono una stringa, li suddivide in una lista
                     scopes = raw_s.split()
-                elif isinstance(raw_s, (list, tuple, set)):
+                elif isinstance(raw_s, (list, tuple, set)): # Se gli scopes sono già una lista, tupla o set, li converte in una lista
                     scopes = list(raw_s)
             except Exception:
                 scopes = []
 
-        has_calendar_scope = any("calendar" in s for s in scopes) if scopes else has_tokens
-        has_gmail_scope = any("gmail" in s for s in scopes) if scopes else False
+        has_calendar_scope = any("calendar" in s for s in scopes) if scopes else has_tokens # true se ci sono scopes di calendar o se ci sono token ma non scopes
+        has_gmail_scope = any("gmail" in s for s in scopes) if scopes else False # true se ci sono scopes di gmail, altrimenti false
 
         self.is_calendar_connected = bool(has_tokens and has_calendar_scope)
         self.is_gmail_connected = bool(has_tokens and has_gmail_scope and self.email_notifications_enabled)

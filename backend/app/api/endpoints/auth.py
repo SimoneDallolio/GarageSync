@@ -20,7 +20,8 @@ from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate
 
 logger = logging.getLogger("garagesync.auth")
 
-router = APIRouter(prefix="/auth", tags=["authentication"])
+router = APIRouter(prefix="/auth", tags=["authentication"]) # Autenticazione
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     """Registra un account e restituisce il profilo pubblico.
@@ -28,9 +29,7 @@ def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     Risponde con 201 se creato, 400 se l'email è già registrata e 422 se il
     payload non rispetta la validazione. Non richiede autenticazione.
     """
-    # L'indice univoco nel DB resta la protezione finale; questo controllo consente
-    # di restituire al client un errore leggibile prima dell'inserimento.
-    existing_user = db.scalar(select(User).where(User.email == str(payload.email)))
+    existing_user = db.scalar(select(User).where(User.email == str(payload.email))) # Controllo se l'email è già registrata
     if existing_user is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -46,7 +45,8 @@ def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     db.add(user)
     db.commit()  # Conferma la transazione e fa assegnare l'ID dal database.
     db.refresh(user)
-    return user
+
+    return user #restituisce l'oggetto ORM user, che verrà convertito in UserOut grazie a response_model
 
 
 @router.post("/login")
@@ -63,22 +63,20 @@ def login_user(payload: UserLogin, response: Response, db: Session = Depends(get
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o password non validi.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers={"WWW-Authenticate": "Bearer"}, # Indica che il client deve rilasciare un token
         )
 
-    # Il claim ``sub`` identifica il proprietario della sessione JWT.
     token = create_access_token(
-        data={"sub": str(user.id)},
+        data={"sub": str(user.id)}, # Il campo "sub" (subject) del payload del token contiene l'ID dell'utente
         expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     )
-    # HttpOnly impedisce l'accesso da JavaScript; SameSite=Lax limita le richieste
-    # cross-site. In produzione HTTPS andrà aggiunto anche secure=True.
     response.set_cookie(
         key="access_token",
         value=f"Bearer {token}",
-        httponly=True,
-        samesite="lax",
+        httponly=True, # Impedisce l'accesso al cookie da JavaScript lato client
+        samesite="lax",# Consente l'invio del cookie solo in richieste same-site o top-level cross-site GET
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        secure=True, # Richiede HTTPS in produzione
     )
     return {"message": "Accesso effettuato con successo.", "user_id": user.id}
 
@@ -105,17 +103,13 @@ def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) 
 
 
 @router.patch("/me", response_model=UserOut)
-def update_current_user(
-    payload: UserUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> User:
+def update_current_user(payload: UserUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> User:
     """Aggiorna nome e/o password dell'utente associato al JWT corrente.
 
     Risponde con 200 se il profilo viene aggiornato, 401 senza sessione valida e
     422 per payload non conforme. L'email resta immutabile in questa versione.
     """
-    updates = payload.model_dump(exclude_unset=True)
+    updates = payload.model_dump(exclude_unset=True) #da modello pydantic a dizionario dei soli valori specificati dall'utente, escludendo quelli non presenti nel payload
     if "full_name" in updates:
         current_user.full_name = updates["full_name"]
     if "password" in updates:
@@ -129,10 +123,7 @@ def update_current_user(
 
 
 @router.get("/google/connect")
-def google_calendar_connect(
-    service: str | None = None,
-    current_user: User = Depends(get_current_user),
-) -> dict[str, str]:
+def google_calendar_connect(service: str | None = None, current_user: User = Depends(get_current_user)) -> dict[str, str]:
     """Genera l'URL di autorizzazione OAuth2 per collegare i servizi Google (Calendar e/o Gmail)."""
     from app.services.google_calendar import (
         get_oauth_authorization_url,

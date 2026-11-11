@@ -8,7 +8,7 @@ from app.utils.datetime import normalize_datetime
 
 
 class BookingCreate(BaseModel):
-    """Intervallo e veicolo richiesti per creare una prenotazione."""
+    """Intervallo e veicolo richiesti per creare una prenotazione. Usato nella POST /bookings."""
 
     vehicle_id: int
     start_time: datetime
@@ -20,7 +20,7 @@ class BookingCreate(BaseModel):
 
 
 class BookingOut(BaseModel):
-    """Prenotazione arricchita con i dati utili alla visualizzazione calendario."""
+    """Prenotazione arricchita con i dati utili alla visualizzazione calendario. Usata nella GET /bookings."""
 
     id: int
     vehicle_id: int

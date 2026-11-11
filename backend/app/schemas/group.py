@@ -8,12 +8,12 @@ from app.models.domain import GroupRole
 
 
 class GroupCreate(BaseModel):
-    """Dati minimi per creare un gruppo."""
+    """Dati minimi per creare un gruppo. Usato nella POST /groups."""
 
     name: str = Field(min_length=1, max_length=120)
 
-    @field_validator("name")
-    @classmethod
+    @field_validator("name") #pulisce ed esamina il valore del campo usandi normalize_name
+    @classmethod 
     def normalize_name(cls, value: str) -> str:
         """Evita nomi composti esclusivamente da spazi."""
         normalized = value.strip()
@@ -23,7 +23,7 @@ class GroupCreate(BaseModel):
 
 
 class GroupMemberOut(BaseModel):
-    """Membro del gruppo con ruolo e permessi effettivi."""
+    """Membro del gruppo con ruolo e permessi effettivi. Usato nella GET /groups/{group_id}."""
 
     user_id: int
     full_name: str
@@ -36,7 +36,7 @@ class GroupMemberOut(BaseModel):
 
 
 class GroupOut(BaseModel):
-    """Gruppo e lista dei suoi membri."""
+    """Gruppo e lista dei suoi membri. Usato nella GET /groups/{group_id}."""
 
     id: int
     name: str
@@ -46,13 +46,13 @@ class GroupOut(BaseModel):
 
 
 class GroupJoin(BaseModel):
-    """Codice di invito usato per entrare in un gruppo esistente."""
+    """Codice di invito usato per entrare in un gruppo esistente. Usato nella POST /groups/join."""
 
     invite_code: str = Field(min_length=6, max_length=64)
 
 
 class GroupMemberUpdate(BaseModel):
-    """Campi che un amministratore può modificare per un membro."""
+    """Campi che un amministratore può modificare per un membro. Usato nella PATCH /groups/{group_id}/members/{user_id}."""
 
     role: str | None = None
     can_add_vehicle: bool | None = None
