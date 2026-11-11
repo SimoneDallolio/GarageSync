@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../components/Modal";
+import AddVehicleToGroupModal from "../components/modals/AddVehicleToGroupModal";
+import DeleteGroupModal from "../components/modals/DeleteGroupModal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
 import { groupsApi, vehiclesApi } from "../services/api";
@@ -14,12 +16,17 @@ export default function Groups({ selectedGroupId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
+  const [groupToDelete, setGroupToDelete] = useState(null);
+  const [activeGroupId, setActiveGroupId] = useState(null);
   const [groupName, setGroupName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [vehicle, setVehicle] = useState(emptyVehicle);
   const [personalVehicleId, setPersonalVehicleId] = useState("");
   const [saving, setSaving] = useState(false);
   const [copiedCode, setCopiedCode] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const refs = useRef({});
 
   const load = async () => {
@@ -56,10 +63,35 @@ export default function Groups({ selectedGroupId }) {
     };
   }, []);
   useEffect(() => { if (!loading && selectedGroupId && refs.current[selectedGroupId]) refs.current[selectedGroupId].scrollIntoView({ behavior: "smooth", block: "start" }); }, [loading, selectedGroupId, groups]);
-  const close = () => { setModal(null); setError(""); }; const run = async (action, fallback) => { setSaving(true); setError(""); try { await action(); close(); await load(); } catch (e) { setError(e.response?.data?.detail || fallback); } finally { setSaving(false); } };
+  const close = () => {
+    setModal(null);
+    setIsDeleteModalOpen(false);
+    setIsAddVehicleModalOpen(false);
+    setGroupToDelete(null);
+    setActiveGroupId(null);
+    setError("");
+  };
+  const showSuccess = (msg) => {
+    setSuccessMessage(msg);
+    window.setTimeout(() => setSuccessMessage(""), 4000);
+  };
+  const run = async (action, fallback, successMsg = "") => {
+    setSaving(true);
+    setError("");
+    try {
+      await action();
+      close();
+      if (successMsg) showSuccess(successMsg);
+      await load();
+    } catch (e) {
+      setError(e.response?.data?.detail || fallback);
+    } finally {
+      setSaving(false);
+    }
+  };
   const member = (group) => group.members.find((item) => item.user_id === user?.id); const admin = (group) => member(group)?.role?.toLowerCase() === "admin"; const canAdd = (group) => admin(group) || member(group)?.can_add_vehicle; const canRemove = (group) => admin(group) || member(group)?.can_remove_vehicle; const personalVehicles = vehicles.filter((item) => item.owner_id === user?.id && !item.group_id);
   const copy = async (code) => { await navigator.clipboard.writeText(code); setCopiedCode(code); window.setTimeout(() => setCopiedCode(""), 1500); };
-  const submitVehicle = (event) => { event.preventDefault(); run(async () => { if (personalVehicleId) await groupsApi.assignPersonalVehicle(modal.groupId, Number(personalVehicleId)); else await vehiclesApi.create({ ...vehicle, group_id: modal.groupId, notes: vehicle.notes || null }); setVehicle(emptyVehicle); setPersonalVehicleId(""); }, "Impossibile aggiungere il veicolo al gruppo."); };
+  const submitVehicle = (event) => { event.preventDefault(); run(async () => { if (personalVehicleId) await groupsApi.assignPersonalVehicle(activeGroupId, Number(personalVehicleId)); else await vehiclesApi.create({ ...vehicle, group_id: activeGroupId, notes: vehicle.notes || null }); setVehicle(emptyVehicle); setPersonalVehicleId(""); }, "Impossibile aggiungere il veicolo al gruppo."); };
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -85,6 +117,10 @@ export default function Groups({ selectedGroupId }) {
           </button>
         </div>
       </header>
+
+      {successMessage && !modal && (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">{successMessage}</p>
+      )}
 
       {error && !modal && (
         <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
@@ -120,16 +156,32 @@ export default function Groups({ selectedGroupId }) {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/60">
-                    <span className="text-xs text-slate-500">Codice invito:</span>
-                    <span className="font-mono text-xs font-bold text-slate-800">{group.invite_code}</span>
-                    <button
-                      type="button"
-                      onClick={() => copy(group.invite_code)}
-                      className="text-xs font-bold text-garage-accent hover:underline"
-                    >
-                      {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
-                    </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/60">
+                      <span className="text-xs text-slate-500">Codice invito:</span>
+                      <span className="font-mono text-xs font-bold text-slate-800">{group.invite_code}</span>
+                      <button
+                        type="button"
+                        onClick={() => copy(group.invite_code)}
+                        className="text-xs font-bold text-garage-accent hover:underline"
+                      >
+                        {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
+                      </button>
+                    </div>
+
+                    {admin(group) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupToDelete(group);
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="rounded-xl border border-red-200 bg-red-50/60 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100/80"
+                        title="Elimina gruppo"
+                      >
+                        Elimina Gruppo
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -194,7 +246,8 @@ export default function Groups({ selectedGroupId }) {
                           onClick={() => {
                             setVehicle(emptyVehicle);
                             setPersonalVehicleId("");
-                            setModal({ groupId: group.id });
+                            setActiveGroupId(group.id);
+                            setIsAddVehicleModalOpen(true);
                           }}
                           className="text-xs font-bold text-garage-accent"
                         >
@@ -249,15 +302,40 @@ export default function Groups({ selectedGroupId }) {
         )}
       </section>
 
+      {/* Modale Eliminazione Gruppo */}
+      <DeleteGroupModal
+        group={groupToDelete}
+        isOpen={isDeleteModalOpen}
+        isSaving={saving}
+        error={error}
+        onClose={close}
+        onConfirm={() =>
+          run(
+            () => groupsApi.delete(groupToDelete.id),
+            "Impossibile eliminare il gruppo.",
+            `Gruppo "${groupToDelete.name}" eliminato con successo.`
+          )
+        }
+      />
+
+      {/* Modale Aggiungi Veicolo al Gruppo */}
+      <AddVehicleToGroupModal
+        isOpen={isAddVehicleModalOpen}
+        isSaving={saving}
+        error={error}
+        personalVehicles={personalVehicles}
+        personalVehicleId={personalVehicleId}
+        vehicle={vehicle}
+        onClose={close}
+        onSelectPersonalVehicleId={setPersonalVehicleId}
+        onChangeVehicleField={(field, val) => setVehicle((prev) => ({ ...prev, [field]: val }))}
+        onSubmit={submitVehicle}
+      />
+
+      {/* Modali Generici: Crea Gruppo e Unisciti */}
       {modal && (
         <Modal
-          title={
-            modal === "create"
-              ? "Crea Gruppo"
-              : modal === "join"
-              ? "Unisciti a un Gruppo"
-              : "Aggiungi Veicolo al Gruppo"
-          }
+          title={modal === "create" ? "Crea Gruppo" : "Unisciti a un Gruppo"}
           onClose={close}
         >
           {error && <p className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -308,93 +386,6 @@ export default function Groups({ selectedGroupId }) {
               />
               <button disabled={saving} className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white">
                 Unisciti
-              </button>
-            </form>
-          )}
-
-          {typeof modal === "object" && (
-            <form className="space-y-4" onSubmit={submitVehicle}>
-              <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setPersonalVehicleId("")}
-                  className={`rounded-lg py-2 text-xs font-bold ${
-                    !personalVehicleId ? "bg-white text-garage-primary shadow-sm" : "text-slate-500"
-                  }`}
-                >
-                  Nuovo veicolo
-                </button>
-                <button
-                  type="button"
-                  disabled={!personalVehicles.length}
-                  onClick={() => setPersonalVehicleId(String(personalVehicles[0]?.id || ""))}
-                  className={`rounded-lg py-2 text-xs font-bold ${
-                    personalVehicleId ? "bg-white text-garage-primary shadow-sm" : "text-slate-500"
-                  } disabled:opacity-40`}
-                >
-                  I miei veicoli
-                </button>
-              </div>
-
-              {personalVehicleId ? (
-                <select
-                  className={inputStyle}
-                  value={personalVehicleId}
-                  onChange={(e) => setPersonalVehicleId(e.target.value)}
-                >
-                  {personalVehicles.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.brand} {item.model} — {item.license_plate}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <>
-                  <input
-                    className={inputStyle}
-                    value={vehicle.brand}
-                    onChange={(e) => setVehicle({ ...vehicle, brand: e.target.value })}
-                    placeholder="Marca"
-                    required
-                    autoFocus
-                  />
-                  <input
-                    className={inputStyle}
-                    value={vehicle.model}
-                    onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })}
-                    placeholder="Modello"
-                    required
-                  />
-                  <input
-                    className={inputStyle}
-                    value={vehicle.license_plate}
-                    onChange={(e) => setVehicle({ ...vehicle, license_plate: e.target.value })}
-                    placeholder="Targa"
-                    required
-                  />
-                  <select
-                    className={inputStyle}
-                    value={vehicle.vehicle_type || "auto"}
-                    onChange={(e) => setVehicle({ ...vehicle, vehicle_type: e.target.value })}
-                  >
-                    <option value="auto">Tipologia: Auto</option>
-                    <option value="furgone">Tipologia: Furgone</option>
-                    <option value="biciclo">Tipologia: Biciclo</option>
-                  </select>
-                  <textarea
-                    className={`${inputStyle} h-20 py-3`}
-                    value={vehicle.notes}
-                    onChange={(e) => setVehicle({ ...vehicle, notes: e.target.value })}
-                    placeholder="Note (facoltative)"
-                  />
-                </>
-              )}
-
-              <button
-                disabled={saving}
-                className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white disabled:opacity-60"
-              >
-                {saving ? "Salvataggio…" : personalVehicleId ? "Aggiungi al Gruppo" : "Crea e aggiungi"}
               </button>
             </form>
           )}

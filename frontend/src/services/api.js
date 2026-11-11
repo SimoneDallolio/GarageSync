@@ -31,6 +31,7 @@ export const groupsApi = {
   list: () => api.get("/groups/"),
   create: (name) => api.post("/groups/", { name }),
   join: (inviteCode) => api.post("/groups/join", { invite_code: inviteCode }),
+  delete: (groupId) => api.delete(`/groups/${groupId}`),
   updateMember: (groupId, userId, data) => api.patch(`/groups/${groupId}/members/${userId}`, data),
   removeMember: (groupId, userId) => api.delete(`/groups/${groupId}/members/${userId}`),
   assignPersonalVehicle: (groupId, vehicleId) => api.post(`/groups/${groupId}/vehicles/${vehicleId}`),

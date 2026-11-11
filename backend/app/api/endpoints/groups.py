@@ -291,3 +291,38 @@ def remove_group_member(
     db.delete(member)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_group(
+    group_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Elimina completamente un gruppo.
+
+    Richiede autenticazione e ruolo ADMIN nel gruppo indicato.
+    Disassocia tutti i veicoli collegati (impostando vehicle.group_id a None)
+    in modo da preservare i veicoli personali e il rispettivo proprietario.
+    Rimuove infine i membri associati e il gruppo stesso.
+    """
+    require_group_admin(db, group_id, current_user.id)
+
+    group = db.get(Group, group_id)
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Gruppo non trovato.",
+        )
+
+    # Disassocia i veicoli associati al gruppo preservando i record veicolo e il proprietario
+    vehicles = db.scalars(select(Vehicle).where(Vehicle.group_id == group_id)).all()
+    for v in vehicles:
+        v.group_id = None
+    db.commit()
+
+    # Rimuovi il gruppo (i GroupMember associati vengono rimossi a cascata)
+    db.delete(group)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+

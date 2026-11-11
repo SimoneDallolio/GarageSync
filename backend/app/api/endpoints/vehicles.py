@@ -120,29 +120,7 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
 
     v_type = payload.vehicle_type.value if hasattr(payload.vehicle_type, "value") else str(payload.vehicle_type)
 
-    if payload.group_id is None:
-        # Senza gruppo, il veicolo resta privato e appartiene al creatore.
-        vehicle = Vehicle(
-            brand=payload.brand,
-            model=payload.model,
-            license_plate=payload.license_plate,
-            vehicle_type=v_type,
-            notes=payload.notes,
-            fuel_type=payload.fuel_type,
-            next_revision_date=payload.next_revision_date,
-            tire_type=payload.tire_type,
-            permissions=payload.permissions,
-            owner_id=current_user.id,
-            latitude=payload.latitude,
-            longitude=payload.longitude,
-            location_name=payload.location_name,
-            location_updated_at=(
-                utc_now()
-                if payload.latitude is not None and payload.longitude is not None
-                else None
-            ),
-        )
-    else:
+    if payload.group_id is not None:
         group = db.get(Group, payload.group_id)
         if group is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gruppo non trovato.")
@@ -156,27 +134,27 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
                 detail="Non hai il permesso di aggiungere veicoli in questo gruppo.",
             )
 
-        # I veicoli condivisi sono di proprietà del gruppo, non del singolo creatore.
-        vehicle = Vehicle(
-            brand=payload.brand,
-            model=payload.model,
-            license_plate=payload.license_plate,
-            vehicle_type=v_type,
-            notes=payload.notes,
-            fuel_type=payload.fuel_type,
-            next_revision_date=payload.next_revision_date,
-            tire_type=payload.tire_type,
-            permissions=payload.permissions,
-            group_id=group.id,
-            latitude=payload.latitude,
-            longitude=payload.longitude,
-            location_name=payload.location_name,
-            location_updated_at=(
-                utc_now()
-                if payload.latitude is not None and payload.longitude is not None
-                else None
-            ),
-        )
+    vehicle = Vehicle(
+        brand=payload.brand,
+        model=payload.model,
+        license_plate=payload.license_plate,
+        vehicle_type=v_type,
+        notes=payload.notes,
+        fuel_type=payload.fuel_type,
+        next_revision_date=payload.next_revision_date,
+        tire_type=payload.tire_type,
+        permissions=payload.permissions,
+        owner_id=current_user.id,
+        group_id=payload.group_id,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        location_name=payload.location_name,
+        location_updated_at=(
+            utc_now()
+            if payload.latitude is not None and payload.longitude is not None
+            else None
+        ),
+    )
 
     db.add(vehicle)
     db.commit()
