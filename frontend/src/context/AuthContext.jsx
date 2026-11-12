@@ -55,19 +55,15 @@ export function AuthProvider({ children }) {
   }, []);
 
   const isCalendarConnected = Boolean(
-    user?.is_calendar_connected ?? (user?.is_google_connected || user?.has_google_calendar)
+    user?.is_calendar_connected ?? user?.has_google_calendar
   );
-  const isGmailConnected = Boolean(user?.is_gmail_connected);
-  const isGoogleConnected = Boolean(
-    user?.is_google_connected || user?.has_google_calendar || isCalendarConnected || isGmailConnected
-  );
+  const isGoogleConnected = isCalendarConnected;
 
   const value = {
     user,
     loading,
     isGoogleConnected,
     isCalendarConnected,
-    isGmailConnected,
     login,
     logout,
     updateUser,

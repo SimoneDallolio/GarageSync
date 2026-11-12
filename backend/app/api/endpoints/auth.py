@@ -124,41 +124,35 @@ def update_current_user(payload: UserUpdate, db: Session = Depends(get_db), curr
 
 @router.get("/google/connect")
 def google_calendar_connect(service: str | None = None, current_user: User = Depends(get_current_user)) -> dict[str, str]:
-    """Genera l'URL di autorizzazione OAuth2 per collegare i servizi Google (Calendar e/o Gmail)."""
+    """Genera l'URL di autorizzazione OAuth2 per collegare Google Calendar."""
     from app.services.google_calendar import (
         get_oauth_authorization_url,
         is_google_calendar_configured,
     )
 
-    if not is_google_calendar_configured():
+    if not is_google_calendar_configured(): #controllo se il server riesce a parlare con google
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Integrazione Google non configurata sul server (mancano GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET o dipendenze SDK).",
         )
 
-    # Creiamo uno state token firmato che contiene l'id utente e il servizio richiesto
+    # Creiamo uno state token JWT firmato che contiene l'id utente (protezione CSRF)
     state_token = create_access_token(
-        data={"sub": str(current_user.id), "purpose": "google_oauth", "service": service or "all"},
+        data={"sub": str(current_user.id), "purpose": "google_oauth", "service": "calendar"},
         expires_delta=timedelta(minutes=15),
     )
     try:
-        auth_url = get_oauth_authorization_url(state=state_token, service=service)
+        auth_url = get_oauth_authorization_url(state=state_token, service="calendar")
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Impossibile generare l'URL di autenticazione Google: {exc}",
         )
-    return {"authorization_url": auth_url}
+    return {"authorization_url": auth_url} #json con chiave autorizzazione 
 
 
 @router.get("/google/callback", include_in_schema=False)
-def google_calendar_callback(
-    code: str | None = None,
-    state: str | None = None,
-    error: str | None = None,
-    db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
-) -> Response:
+def google_calendar_callback(code: str | None = None,state: str | None = None,error: str | None = None,db: Session = Depends(get_db),current_user: User | None = Depends(get_optional_current_user)) -> Response:
     """Callback OAuth2 per scambiare il code con i token e salvarli sul profilo utente."""
     import json
     import jwt
@@ -196,9 +190,9 @@ def google_calendar_callback(
         return RedirectResponse(url=f"{error_redirect_url}&msg=user_not_found")
 
     try:
-        credentials, tokens_data = exchange_code_for_tokens(code)
-        target_user.google_tokens = json.dumps(tokens_data)
-        target_user.google_access_token = credentials.token
+        credentials, tokens_data = exchange_code_for_tokens(code) # scambia il code con i token e restituisce le credenziali e i dati dei token
+        target_user.google_tokens = json.dumps(tokens_data) #serializza i token in JSON e li salva nel campo google_tokens dell'utente
+        target_user.google_access_token = credentials.token #salva il token di accesso nel campo google_access_token dell'utente
         if credentials.refresh_token:
             target_user.google_refresh_token = credentials.refresh_token
             logger.info("Google OAuth callback: refresh_token ricevuto per utente id=%s", target_user.id)
@@ -214,7 +208,8 @@ def google_calendar_callback(
             bool(target_user.google_access_token),
             bool(target_user.google_refresh_token),
         )
-        return RedirectResponse(url=frontend_redirect_url)
+        return RedirectResponse(url=frontend_redirect_url) #redirect alla pagina frontend con successo
+    
     except Exception as exc:
         db.rollback()
         logger.exception("Errore salvataggio token Google in DB nella callback: %s", exc)
@@ -222,17 +217,13 @@ def google_calendar_callback(
 
 
 @router.post("/google/exchange-token")
-def google_calendar_exchange_token(
-    payload: dict[str, str],
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
+def google_calendar_exchange_token(payload: dict[str, str],db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Scambia l'authorization code con i token OAuth2 e li salva sull'utente loggato."""
     import json
     from app.services.google_calendar import exchange_code_for_tokens
 
     code = payload.get("code")
-    if not code:
+    if not code: #utente deve essere autenticato via JWT
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Authorization code mancante.",
@@ -242,8 +233,9 @@ def google_calendar_exchange_token(
         credentials, tokens_data = exchange_code_for_tokens(code)
 
         # Effettua il merge con eventuali scope già accordati in precedenza
+        #non perdo permessi avuti in precedenza
         existing_scopes: list[str] = []
-        if current_user.google_tokens:
+        if current_user.google_tokens: # estraggo permessi per il merge
             try:
                 old_data = json.loads(current_user.google_tokens)
                 raw_s = old_data.get("scopes") or []
@@ -261,7 +253,7 @@ def google_calendar_exchange_token(
         elif isinstance(raw_new, (list, tuple, set)):
             new_scopes = list(raw_new)
 
-        merged_scopes = list(dict.fromkeys(existing_scopes + new_scopes))
+        merged_scopes = list(dict.fromkeys(existing_scopes + new_scopes)) #unisce e rimuove duplicati
         tokens_data["scopes"] = merged_scopes
 
         current_user.google_tokens = json.dumps(tokens_data)
@@ -272,9 +264,13 @@ def google_calendar_exchange_token(
         else:
             logger.info("Google exchange-token: refresh_token non presente nel response (token rinfrescato o già rilasciato).")
 
-        # Se sono presenti permessi Gmail, abilita di default la ricezione notifiche email
-        if any("gmail" in s for s in merged_scopes):
-            current_user.email_notifications_enabled = True
+        current_user.google_tokens = json.dumps(tokens_data)
+        current_user.google_access_token = credentials.token
+        if credentials.refresh_token:
+            current_user.google_refresh_token = credentials.refresh_token
+            logger.info("Google exchange-token: refresh_token ricevuto per utente id=%s", current_user.id)
+        else:
+            logger.info("Google exchange-token: refresh_token non presente nel response (token rinfrescato o già rilasciato).")
 
         db.add(current_user)
         db.commit()
@@ -287,10 +283,9 @@ def google_calendar_exchange_token(
             merged_scopes,
         )
         return {
-            "message": "Servizi Google collegati con successo.",
+            "message": "Google Calendar collegato con successo.",
             "is_google_connected": True,
-            "is_calendar_connected": any("calendar" in s for s in merged_scopes),
-            "is_gmail_connected": any("gmail" in s for s in merged_scopes),
+            "is_calendar_connected": True,
         }
     except Exception as exc:
         db.rollback()
@@ -301,34 +296,12 @@ def google_calendar_exchange_token(
         )
 
 
-@router.post("/google/disconnect-calendar")
-def disconnect_google_calendar(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    """Scollega specificamente la sincronizzazione con Google Calendar."""
-    import json
-
-    if current_user.google_tokens:
-        try:
-            tokens_dict = json.loads(current_user.google_tokens)
-            scopes = tokens_dict.get("scopes") or []
-            remaining_scopes = [s for s in scopes if "calendar" not in s]
-            if remaining_scopes:
-                tokens_dict["scopes"] = remaining_scopes
-                current_user.google_tokens = json.dumps(tokens_dict)
-            else:
-                current_user.google_tokens = None
-                current_user.google_access_token = None
-                current_user.google_refresh_token = None
-        except Exception:
-            current_user.google_tokens = None
-            current_user.google_access_token = None
-            current_user.google_refresh_token = None
-    else:
-        current_user.google_tokens = None
-        current_user.google_access_token = None
-        current_user.google_refresh_token = None
+@router.delete("/google/disconnect")
+def disconnect_google_calendar(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """Scollega la sincronizzazione con Google Calendar dal profilo utente."""
+    current_user.google_tokens = None
+    current_user.google_access_token = None
+    current_user.google_refresh_token = None
 
     db.add(current_user)
     db.commit()
@@ -337,62 +310,4 @@ def disconnect_google_calendar(
     return {
         "message": "Google Calendar scollegato con successo.",
         "is_calendar_connected": False,
-    }
-
-
-@router.post("/google/disconnect-gmail")
-def disconnect_google_gmail(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    """Scollega specificamente l'integrazione con Gmail API."""
-    import json
-
-    current_user.email_notifications_enabled = False
-    if current_user.google_tokens:
-        try:
-            tokens_dict = json.loads(current_user.google_tokens)
-            scopes = tokens_dict.get("scopes") or []
-            remaining_scopes = [s for s in scopes if "gmail" not in s]
-            if remaining_scopes:
-                tokens_dict["scopes"] = remaining_scopes
-                current_user.google_tokens = json.dumps(tokens_dict)
-            else:
-                current_user.google_tokens = None
-                current_user.google_access_token = None
-                current_user.google_refresh_token = None
-        except Exception:
-            current_user.google_tokens = None
-            current_user.google_access_token = None
-            current_user.google_refresh_token = None
-
-    db.add(current_user)
-    db.commit()
-    db.refresh(current_user)
-    logger.info("Gmail API scollegato per user_id=%s", current_user.id)
-    return {
-        "message": "Notifiche Gmail scollegate con successo.",
-        "is_gmail_connected": False,
-    }
-
-
-@router.post("/google/disconnect")
-@router.delete("/google/disconnect")
-def google_calendar_disconnect(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    """Scollega completamente tutti i servizi Google (Calendar e Gmail) dal profilo utente."""
-    current_user.google_tokens = None
-    current_user.google_access_token = None
-    current_user.google_refresh_token = None
-    db.add(current_user)
-    db.commit()
-    db.refresh(current_user)
-    logger.info("Servizi Google scollegati con successo per user_id=%s", current_user.id)
-    return {
-        "message": "Account Google scollegato con successo.",
-        "is_google_connected": False,
-        "is_calendar_connected": False,
-        "is_gmail_connected": False,
     }

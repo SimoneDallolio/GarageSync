@@ -26,5 +26,15 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = "http://localhost:5173/calendar"
     OAUTHLIB_RELAX_TOKEN_SCOPE: str = "1"
 
+    # Configurazione Server SMTP per Notifiche Email Centralizzate
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    EMAILS_FROM_EMAIL: str = "noreply@garagesync.com"
+    EMAILS_FROM_NAME: str = "GarageSync Notifications"
+    SMTP_TLS: bool = True
+    SMTP_SSL: bool = False
+
 #design pattern SINGLETON: esiste una sola istanza della classe Settings per tutta l'applicazione 
 settings = Settings()

@@ -14,8 +14,9 @@ from app.utils.datetime import utc_now
 logger = logging.getLogger("garagesync.bookings")
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
+
 def booking_query():
-    """Query base con utente e veicolo già caricati per la risposta calendario."""
+    """Query SQLAlchemy per recuperare prenotazioni con relazioni utente e veicolo, utile per serializzazione."""
     return select(Booking).options(joinedload(Booking.user), joinedload(Booking.vehicle))
 
 
@@ -57,24 +58,19 @@ def require_vehicle_access(db: Session, vehicle: Vehicle, user_id: int) -> None:
 
 def is_group_admin_for_vehicle(db: Session, vehicle: Vehicle, user_id: int) -> bool:
     """Indica se l'utente è ADMIN del gruppo che possiede il veicolo."""
-    if vehicle.group_id is None:
+    if vehicle.group_id is None: #se non appartiene a gruppi
         return False
     membership = db.get(GroupMember, {"group_id": vehicle.group_id, "user_id": user_id})
-    return membership is not None and membership.role == GroupRole.ADMIN
+    return membership is not None and membership.role == GroupRole.ADMIN # true se il record esiste ed è admin
 
 
 @router.post("/", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
-def create_booking(
-    payload: BookingCreate,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> BookingOut:
+def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> BookingOut:
     """Crea una prenotazione futura senza sovrapposizioni sullo stesso veicolo.
 
     Risponde con 201; 400 per intervallo non valido, passato o occupato, 403 se
     il veicolo non è accessibile, 404 per veicolo assente e 401 senza JWT.
-    Invia notifiche email via Gmail API in background a tutti i membri del gruppo.
+    Invia notifiche email via SMTP in background a tutti i membri del gruppo.
     """
     if payload.end_time <= payload.start_time:
         raise HTTPException(
@@ -122,17 +118,18 @@ def create_booking(
     calendar_tokens = current_user.google_tokens if payload.sync_to_google_calendar else None
     token_owner = current_user
 
-    if not calendar_tokens and vehicle.group_id is not None:
+    if not calendar_tokens and vehicle.group_id is not None: # se non ho token ma il veicolo appartiene a un gruppo
+        # fallback: cerca un membro del gruppo con Google Calendar collegato
         if vehicle.owner_id:
             owner = db.get(User, vehicle.owner_id)
             if owner and owner.google_tokens:
                 calendar_tokens = owner.google_tokens
                 token_owner = owner
 
-    if calendar_tokens:
+    if calendar_tokens: # se ho token google calendar, creo l'evento sul calendario dell'utente connesso
         from app.services.google_calendar import create_calendar_event
 
-        attendees_emails: list[str] = []
+        attendees_emails: list[str] = [] # lista email dei membri del gruppo da invitare all'evento
         if vehicle.group_id is not None:
             group_members_stmt = (
                 select(User.email)
@@ -147,7 +144,7 @@ def create_booking(
             ]
 
         vehicle_title = f"{vehicle.brand} {vehicle.model}"
-        event_id, updated_tokens = create_calendar_event(
+        event_id, updated_tokens = create_calendar_event( # creazione evento calendar
             tokens_json=calendar_tokens,
             vehicle_name=vehicle_title,
             user_name=current_user.full_name,
@@ -156,73 +153,45 @@ def create_booking(
             notes=vehicle.notes,
             attendees_emails=attendees_emails,
         )
-        if updated_tokens:
+        if updated_tokens: # se i token sono stati aggiornati (refresh), li salvo nel database
             token_owner.google_tokens = updated_tokens
             db.add(token_owner)
-        if event_id:
+        if event_id: # se l'evento è stato creato con successo, salvo l'ID dell'evento Google Calendar nella prenotazione
             booking.google_event_id = event_id
         db.commit()
 
-    # 4. Invio notifiche email tramite Gmail API a tutti i membri del gruppo con notifiche attive
+    # 4. Invio notifiche email tramite server SMTP a tutti i membri del gruppo con notifiche attive
     if vehicle.group_id is not None:
-        from app.services.gmail_service import (
-            send_booking_notification_emails,
-            user_has_gmail_permission,
-        )
+        from app.services.email_service import send_booking_notification_email_smtp
 
-        members_stmt = (
+        members_stmt = (  # Membri con notifiche email abilitate (escluso chi prenota)
             select(User.email)
             .join(GroupMember, GroupMember.user_id == User.id)
             .where(
                 GroupMember.group_id == vehicle.group_id,
                 User.email_notifications_enabled.is_(True),
-                User.id != current_user.id,  # non notificare chi crea la prenotazione
+                User.id != current_user.id,
             )
         )
         recipients = [email for email in db.scalars(members_stmt).all() if email]
 
         if recipients:
-            # Token per l'invio: seleziona un account che abbia EFFETTIVAMENTE autorizzato Gmail API (scope gmail.send)
-            sender_user = None
-            if user_has_gmail_permission(current_user):
-                sender_user = current_user
-            elif vehicle.owner_id:
-                owner = db.get(User, vehicle.owner_id)
-                if user_has_gmail_permission(owner):
-                    sender_user = owner
-
-            if not sender_user:
-                # Cerca tra i membri del gruppo o utenti del sistema chi ha Gmail autorizzato
-                candidate_users = db.scalars(select(User).where(User.google_tokens.is_not(None))).all()
-                for candidate in candidate_users:
-                    if user_has_gmail_permission(candidate):
-                        sender_user = candidate
-                        break
-
-            if sender_user and sender_user.google_tokens:
-                logger.info(
-                    "Schedulazione invio email Gmail tramite account '%s' per %d membri del gruppo %s | vehicle_id=%s",
-                    sender_user.email,
-                    len(recipients),
-                    vehicle.group_id,
-                    vehicle.id,
-                )
-                background_tasks.add_task(
-                    send_booking_notification_emails,
-                    tokens_json=sender_user.google_tokens,
-                    recipients=recipients,
-                    vehicle_name=f"{vehicle.brand} {vehicle.model}",
-                    license_plate=vehicle.license_plate,
-                    user_name=current_user.full_name,
-                    start_time=payload.start_time,
-                    end_time=payload.end_time,
-                    notes=vehicle.notes,
-                )
-            else:
-                logger.warning(
-                    "Nessun account con autorizzazione Gmail API (scope gmail.send) trovato per inviare notifiche al gruppo %s.",
-                    vehicle.group_id,
-                )
+            logger.info(
+                "Schedulazione notifica email SMTP per %d membri del gruppo %s | vehicle_id=%s",
+                len(recipients),
+                vehicle.group_id,
+                vehicle.id,
+            )
+            background_tasks.add_task(
+                send_booking_notification_email_smtp,
+                recipients=recipients,
+                vehicle_name=f"{vehicle.brand} {vehicle.model}",
+                license_plate=vehicle.license_plate,
+                user_name=current_user.full_name,
+                start_time=payload.start_time,
+                end_time=payload.end_time,
+                notes=vehicle.notes,
+            )
         else:
             logger.info("Nessun membro del gruppo %s ha le notifiche email attive.", vehicle.group_id)
 

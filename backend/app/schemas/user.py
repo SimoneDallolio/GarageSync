@@ -73,38 +73,35 @@ class UserOut(BaseModel):
     is_google_connected: bool = False
     has_google_calendar: bool = False
     is_calendar_connected: bool = False
-    is_gmail_connected: bool = False
     email_notifications_enabled: bool = True
 
-    #calcolo dinamico dello stato di connessione a Google Calendar e Gmail in base ai token e alle preferenze dell'utente
+    # Calcolo dinamico dello stato di connessione a Google Calendar in base ai token dell'utente
     @model_validator(mode="after")
     def compute_google_connected(self) -> "UserOut":
-        """Determina automaticamente lo stato di connessione per Google Calendar e Gmail."""
+        """Determina automaticamente lo stato di connessione per Google Calendar."""
         has_tokens = bool(
             self.google_refresh_token
             or self.google_access_token
             or self.google_tokens
         )
         scopes = []
-        if self.google_tokens: # Se ci sono token di Google
-            try: # Prova a caricare i token come JSON
+        if self.google_tokens:
+            try:
                 import json
 
                 t_data = json.loads(self.google_tokens)
-                raw_s = t_data.get("scopes") or [] # Recupera i scopes dai token, se presenti
-                if isinstance(raw_s, str): # Se gli scopes sono una stringa, li suddivide in una lista
+                raw_s = t_data.get("scopes") or []
+                if isinstance(raw_s, str):
                     scopes = raw_s.split()
-                elif isinstance(raw_s, (list, tuple, set)): # Se gli scopes sono già una lista, tupla o set, li converte in una lista
+                elif isinstance(raw_s, (list, tuple, set)):
                     scopes = list(raw_s)
             except Exception:
                 scopes = []
 
-        has_calendar_scope = any("calendar" in s for s in scopes) if scopes else has_tokens # true se ci sono scopes di calendar o se ci sono token ma non scopes
-        has_gmail_scope = any("gmail" in s for s in scopes) if scopes else False # true se ci sono scopes di gmail, altrimenti false
+        has_calendar_scope = any("calendar" in s for s in scopes) if scopes else has_tokens
 
         self.is_calendar_connected = bool(has_tokens and has_calendar_scope)
-        self.is_gmail_connected = bool(has_tokens and has_gmail_scope and self.email_notifications_enabled)
-        self.is_google_connected = self.is_calendar_connected or self.is_gmail_connected
+        self.is_google_connected = self.is_calendar_connected
         self.has_google_calendar = self.is_calendar_connected
         return self
 

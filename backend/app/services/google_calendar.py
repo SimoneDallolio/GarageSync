@@ -7,7 +7,6 @@ from typing import Any
 from app.services.google_client import (
     ALL_SCOPES,
     CALENDAR_SCOPES,
-    GMAIL_SCOPES,
     get_google_service,
     get_oauth_flow,
     is_google_configured,
@@ -27,19 +26,13 @@ def is_google_calendar_configured() -> bool:
 
 
 def get_oauth_authorization_url(state: str | None = None, service: str | None = None) -> str:
-    """Genera l'URL di autenticazione OAuth 2.0 per consentire l'accesso ai servizi Google."""
-    target_scopes = ALL_SCOPES
-    if service == "calendar":
-        target_scopes = CALENDAR_SCOPES
-    elif service == "gmail":
-        target_scopes = GMAIL_SCOPES
-
-    flow = get_oauth_flow(scopes=target_scopes)
-    authorization_url, _ = flow.authorization_url(
-        access_type="offline",
-        include_granted_scopes="true",
-        prompt="consent",
-        state=state,
+    """Genera l'URL di autenticazione OAuth 2.0 per Google Calendar."""
+    flow = get_oauth_flow(scopes=CALENDAR_SCOPES)
+    authorization_url, _ = flow.authorization_url(  # url di autorizzazione generato da Google OAuth 2.0 per l'utente
+        access_type="offline",  # richiede un refresh token per accesso offline
+        include_granted_scopes="true",  # consente di aggiungere nuovi scopes senza revocare quelli già concessi
+        prompt="consent",  # forza la richiesta di consenso dell'utente anche se ha già autorizzato l'app
+        state=state,  # stato opzionale per prevenire attacchi CSRF e mantenere il contesto tra la richiesta e la callback
     )
     return authorization_url
 
@@ -47,16 +40,17 @@ def get_oauth_authorization_url(state: str | None = None, service: str | None = 
 def exchange_code_for_tokens(code: str) -> tuple[Any, dict[str, Any]]:
     """Scambia l'authorization code con l'oggetto credentials e il relativo dizionario serializzabile."""
     flow = get_oauth_flow()
-    token_response = flow.fetch_token(code=code)
+    token_response = flow.fetch_token(code=code) #chiamata http post 
     credentials = flow.credentials
 
     # Google restituisce lo scope effettivo concesso nel payload di token_response o in granted_scopes
     raw_granted = (
-        token_response.get("scope")
+        token_response.get("scope") #cerca token in token_response se non c'è cerca in credentials.granted_scopes
         if isinstance(token_response, dict)
         else None
     ) or getattr(credentials, "granted_scopes", None)
 
+    #uniforma permessi in una lista
     if isinstance(raw_granted, str):
         actual_scopes = raw_granted.split()
     elif isinstance(raw_granted, (list, tuple, set)):
@@ -82,15 +76,7 @@ def get_calendar_service(tokens_json: str | None) -> tuple[Any, str | None]:
     return get_google_service("calendar", "v3", tokens_json, CALENDAR_SCOPES)
 
 
-def create_calendar_event(
-    tokens_json: str | None,
-    vehicle_name: str,
-    user_name: str,
-    start_time: datetime,
-    end_time: datetime,
-    notes: str | None = None,
-    attendees_emails: list[str] | None = None,
-) -> tuple[str | None, str | None]:
+def create_calendar_event(tokens_json: str | None,vehicle_name: str,user_name: str,start_time: datetime,end_time: datetime,notes: str | None = None,attendees_emails: list[str] | None = None,) -> tuple[str | None, str | None]:
     """Crea un evento su Google Calendar (`events().insert`).
 
     Titolo: "Prenotazione [Nome Veicolo] - [Nome Utente]"
@@ -98,10 +84,11 @@ def create_calendar_event(
     automaticamente l'evento nell'agenda di tutti i membri del gruppo.
     Restituisce una tupla `(google_event_id, updated_tokens_json)`.
     """
-    service, updated_tokens = get_calendar_service(tokens_json)
+    service, updated_tokens = get_calendar_service(tokens_json) # Ottiene il client di Google Calendar
     if service is None:
         return None, None
 
+    #costruisce il corpo dell'evento con titolo, descrizione, orari di inizio e fine
     summary = f"Prenotazione {vehicle_name} - {user_name}"
     description_lines = [
         f"Prenotazione veicolo: {vehicle_name}",
@@ -111,6 +98,7 @@ def create_calendar_event(
         description_lines.append(f"Note: {notes}")
     description = "\n".join(description_lines)
 
+    # Converte gli orari di inizio e fine in formato ISO 8601 con suffisso 'Z' per indicare UTC
     start_iso = start_time.isoformat()
     if not start_iso.endswith("Z") and "+" not in start_iso:
         start_iso += "Z"
@@ -125,17 +113,20 @@ def create_calendar_event(
         "end": {"dateTime": end_iso},
     }
 
+    # Gestisce gli invitati
     if attendees_emails:
-        cleaned_emails = list(dict.fromkeys(e.strip().lower() for e in attendees_emails if e and e.strip()))
+        cleaned_emails = list(dict.fromkeys(e.strip().lower() for e in attendees_emails if e and e.strip())) #rimuove duplicati, spazi e email vuote
         if cleaned_emails:
             event_body["attendees"] = [{"email": email} for email in cleaned_emails]
 
+    # Prova a creare l'evento su Google Calendar e gestisce eventuali errori
     try:
-        insert_kwargs: dict[str, Any] = {"calendarId": "primary", "body": event_body}
+        insert_kwargs: dict[str, Any] = {"calendarId": "primary", "body": event_body} # Parametri per la chiamata a events().insert()
         if attendees_emails:
             insert_kwargs["sendUpdates"] = "all"
 
-        created_event = (
+        # Crea l'evento su Google Calendar e ottiene l'ID dell'evento creato
+        created_event = ( 
             service.events()
             .insert(**insert_kwargs)
             .execute()
@@ -160,7 +151,7 @@ def delete_calendar_event(tokens_json: str | None, event_id: str | None) -> str 
 
     try:
         service.events().delete(calendarId="primary", eventId=event_id).execute()
-        return updated_tokens
+        return updated_tokens # restituisce eventuali token aggiornati dopo l'eliminazione dell'evento
     except HttpError as exc:
         if hasattr(exc, "resp") and exc.resp.status in (404, 410):
             logger.info("Evento Google Calendar %s già inesistente o rimosso.", event_id)

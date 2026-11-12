@@ -32,10 +32,8 @@ except (ImportError, ModuleNotFoundError) as exc:
     GOOGLE_PACKAGES_AVAILABLE = False
 
 CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
-GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
 ALL_SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/gmail.send",
 ]
 
 def is_google_configured() -> bool:
