@@ -121,9 +121,13 @@ def create_calendar_event(tokens_json: str | None,vehicle_name: str,user_name: s
 
     # Prova a creare l'evento su Google Calendar e gestisce eventuali errori
     try:
-        insert_kwargs: dict[str, Any] = {"calendarId": "primary", "body": event_body} # Parametri per la chiamata a events().insert()
-        if attendees_emails:
-            insert_kwargs["sendUpdates"] = "all"
+        # sendUpdates="none" impedisce a Google Calendar di inviare email native di invito agli attendees,
+        # delegando l'intero sistema di notifiche email al server SMTP di GarageSync
+        insert_kwargs: dict[str, Any] = {
+            "calendarId": "primary",
+            "body": event_body,
+            "sendUpdates": "none",
+        }
 
         # Crea l'evento su Google Calendar e ottiene l'ID dell'evento creato
         created_event = ( 
@@ -150,7 +154,7 @@ def delete_calendar_event(tokens_json: str | None, event_id: str | None) -> str 
         return None
 
     try:
-        service.events().delete(calendarId="primary", eventId=event_id).execute()
+        service.events().delete(calendarId="primary", eventId=event_id, sendUpdates="none").execute()
         return updated_tokens # restituisce eventuali token aggiornati dopo l'eliminazione dell'evento
     except HttpError as exc:
         if hasattr(exc, "resp") and exc.resp.status in (404, 410):

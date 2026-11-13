@@ -62,7 +62,7 @@ export default function DesktopSidebar({ activeTab, onChange }) {
         <img src={logo} alt="GarageSync Logo" className="h-8 w-auto object-contain" />
         <div>
           <span className="text-base font-black tracking-tight text-garage-primary">GarageSync</span>
-          <span className="block text-[11px] font-medium text-slate-400">Piattaforma Veicoli</span>
+          <span className="block text-[11px] font-medium text-slate-400">Your shared mobility platform</span>
         </div>
       </div>
 

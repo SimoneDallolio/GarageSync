@@ -345,10 +345,10 @@ export default function Vehicles() {
                   )}
                 </div>
 
-                <details className="rounded-xl bg-slate-50 p-3.5">
-                  <summary className="cursor-pointer text-sm font-bold text-garage-primary select-none">
+                <div className="rounded-xl bg-slate-50 p-3.5">
+                  <h3 className="text-sm font-bold text-garage-primary">
                     Dettagli e specifiche
-                  </summary>
+                  </h3>
                   <div className="mt-3 space-y-2.5 text-xs text-slate-600">
                     <div className="grid grid-cols-2 gap-2 border-b border-slate-200/60 pb-2.5">
                       <div>
@@ -387,7 +387,7 @@ export default function Vehicles() {
                       </p>
                     </div>
                   </div>
-                </details>
+                </div>
 
                 <div className="mt-4 flex w-full flex-col gap-2 2xl:flex-row">
                   {canEdit && (

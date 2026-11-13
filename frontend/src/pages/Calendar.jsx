@@ -70,6 +70,8 @@ export default function Calendar({ onNavigate }) {
 
   // Filtro veicolo
   const [filterVehicleId, setFilterVehicleId] = useState("all");
+  // Toggle per visualizzare lo storico delle prenotazioni passate nell'Agenda
+  const [showHistory, setShowHistory] = useState(false);
 
   // Modale creazione prenotazione
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -555,42 +557,76 @@ export default function Calendar({ onNavigate }) {
 
         {/* 2. Bacheca / Agenda Prenotazioni */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
-          <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="mb-4 flex flex-col items-start gap-2.5 border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-base font-bold text-garage-primary">Bacheca / Agenda</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Lista dettagliata delle prossime prenotazioni in programma
+                {showHistory
+                  ? "Tutte le prenotazioni (in corso, future e concluse)"
+                  : "Lista delle prenotazioni in corso e programmate"}
               </p>
             </div>
-            {filterVehicleId !== "all" && (
+
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 pt-0.5">
               <button
                 type="button"
-                onClick={() => setFilterVehicleId("all")}
-                className="text-xs font-medium text-garage-accent hover:underline"
+                onClick={() => setShowHistory((prev) => !prev)}
+                className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
+                  showHistory
+                    ? "border-garage-accent bg-sky-50 text-garage-accent hover:bg-sky-100"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
               >
-                Azzera filtro veicolo
+                {showHistory ? "Nascondi storico" : "Mostra storico prenotazioni"}
               </button>
-            )}
+
+              {filterVehicleId !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setFilterVehicleId("all")}
+                  className="text-xs font-medium text-garage-accent hover:underline"
+                >
+                  Azzera filtro
+                </button>
+              )}
+            </div>
           </div>
 
-          {filteredBookings.length === 0 ? (
-            <div className="py-8 text-center">
-              <p className="text-sm text-slate-500">
-                {filterVehicleId !== "all"
-                  ? "Nessuna prenotazione trovata per il veicolo selezionato."
-                  : "Nessuna prenotazione presente al momento."}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {filteredBookings
-                .slice()
-                .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
-                .map((booking) => {
+          {(() => {
+            const now = new Date();
+            const displayedBookings = filteredBookings
+              .filter((b) => (showHistory ? true : new Date(b.end_time) >= now))
+              .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+
+            if (displayedBookings.length === 0) {
+              return (
+                <div className="py-8 text-center">
+                  <p className="text-sm text-slate-500">
+                    {filterVehicleId !== "all"
+                      ? "Nessuna prenotazione attiva o futura trovata per il veicolo selezionato."
+                      : "Nessuna prenotazione attiva o futura in programma."}
+                  </p>
+                  {!showHistory && (
+                    <button
+                      type="button"
+                      onClick={() => setShowHistory(true)}
+                      className="mt-2 text-xs font-bold text-garage-accent hover:underline"
+                    >
+                      Mostra lo storico passato per verificare i turni conclusi
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div className="divide-y divide-slate-100">
+                {displayedBookings.map((booking) => {
                   const vehicle = vehicles.find((v) => v.id === booking.vehicle_id);
                   const colorObj = getVehicleColor(booking.vehicle_id, vehicles);
                   const isOwner = booking.user_id === user?.id;
                   const hasGoogleSync = Boolean(booking.google_event_id);
+                  const isPast = new Date(booking.end_time) < now;
 
                   return (
                     <div
@@ -602,11 +638,17 @@ export default function Calendar({ onNavigate }) {
                           colorObj,
                         })
                       }
-                      className="group flex cursor-pointer flex-col gap-2 py-3.5 transition hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between px-2 rounded-xl"
+                      className={`group flex cursor-pointer flex-col gap-2 py-3.5 transition px-2 rounded-xl sm:flex-row sm:items-center sm:justify-between ${
+                        isPast
+                          ? "opacity-60 bg-slate-50/50 hover:opacity-100 hover:bg-slate-50"
+                          : "hover:bg-slate-50"
+                      }`}
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white shadow-xs"
+                          className={`h-3 w-3 shrink-0 rounded-full ring-2 ring-white shadow-xs ${
+                            isPast ? "grayscale" : ""
+                          }`}
                           style={{ backgroundColor: colorObj.bg }}
                         />
                         <div>
@@ -617,6 +659,11 @@ export default function Calendar({ onNavigate }) {
                             {vehicle?.license_plate && (
                               <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
                                 {vehicle.license_plate}
+                              </span>
+                            )}
+                            {isPast && (
+                              <span className="inline-flex items-center rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                Conclusa
                               </span>
                             )}
                             {hasGoogleSync && (
@@ -657,8 +704,9 @@ export default function Calendar({ onNavigate }) {
                     </div>
                   );
                 })}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </section>
       </div>
 

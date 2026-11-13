@@ -246,17 +246,23 @@ export default function Home({ onNavigate }) {
               </button>
             </div>
 
-            {bookings.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-400">
-                Nessuna prenotazione attiva al momento.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {bookings
-                  .slice()
-                  .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
-                  .slice(0, 7)
-                  .map((b) => (
+            {(() => {
+              const now = new Date();
+              const upcomingBookings = bookings
+                .filter((b) => new Date(b.end_time) >= now)
+                .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+
+              if (upcomingBookings.length === 0) {
+                return (
+                  <p className="py-6 text-center text-xs text-slate-400">
+                    Nessuna prenotazione attiva o futura al momento.
+                  </p>
+                );
+              }
+
+              return (
+                <div className="divide-y divide-slate-100">
+                  {upcomingBookings.slice(0, 7).map((b) => (
                     <div key={b.id} className="py-3 text-xs">
                       <div className="flex items-center justify-between font-semibold text-slate-800">
                         <span>{b.vehicle_name || `Veicolo #${b.vehicle_id}`}</span>
@@ -269,8 +275,9 @@ export default function Home({ onNavigate }) {
                       </p>
                     </div>
                   ))}
-              </div>
-            )}
+                </div>
+              );
+            })()}
           </section>
         </div>
       </div>
