@@ -1,7 +1,7 @@
 """Servizio helper per l'integrazione di Google Calendar API tramite OAuth 2.0."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from app.services.google_client import (
@@ -141,6 +141,72 @@ def create_calendar_event(tokens_json: str | None,vehicle_name: str,user_name: s
         return None, updated_tokens
     except Exception as exc:
         logger.error("Errore imprevisto creazione evento Google Calendar: %s", exc)
+        return None, updated_tokens
+
+
+def update_calendar_event(
+    tokens_json: str | None,
+    event_id: str | None,
+    vehicle_name: str,
+    user_name: str,
+    start_time: datetime,
+    end_time: datetime,
+    notes: str | None = None,
+    attendees_emails: list[str] | None = None,
+) -> tuple[str | None, str | None]:
+    """Aggiorna un evento esistente su Google Calendar (`events().patch`)."""
+    if not event_id:
+        return None, None
+
+    service, updated_tokens = get_calendar_service(tokens_json)
+    if service is None:
+        return None, None
+
+    start_iso = (
+        start_time.isoformat()
+        if start_time.tzinfo
+        else start_time.replace(tzinfo=timezone.utc).isoformat()
+    )
+    end_iso = (
+        end_time.isoformat()
+        if end_time.tzinfo
+        else end_time.replace(tzinfo=timezone.utc).isoformat()
+    )
+
+    summary = f"Prenotazione: {vehicle_name} ({user_name})"
+    description = f"Prenotazione GarageSync\nVeicolo: {vehicle_name}\nUtente: {user_name}"
+    if notes:
+        description += f"\nNote: {notes}"
+
+    event_body: dict[str, Any] = {
+        "summary": summary,
+        "description": description,
+        "start": {"dateTime": start_iso},
+        "end": {"dateTime": end_iso},
+    }
+
+    if attendees_emails:
+        cleaned_emails = list(dict.fromkeys(e.strip().lower() for e in attendees_emails if e and e.strip()))
+        if cleaned_emails:
+            event_body["attendees"] = [{"email": email} for email in cleaned_emails]
+
+    try:
+        updated_event = (
+            service.events()
+            .patch(
+                calendarId="primary",
+                eventId=event_id,
+                body=event_body,
+                sendUpdates="none",
+            )
+            .execute()
+        )
+        return updated_event.get("id"), updated_tokens
+    except HttpError as exc:
+        logger.error("Errore aggiornamento evento Google Calendar %s: %s", event_id, exc)
+        return None, updated_tokens
+    except Exception as exc:
+        logger.error("Errore imprevisto aggiornamento evento Google Calendar: %s", exc)
         return None, updated_tokens
 
 

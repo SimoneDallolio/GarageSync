@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../components/Modal";
+import AddMemberModal from "../components/modals/AddMemberModal";
 import AddVehicleToGroupModal from "../components/modals/AddVehicleToGroupModal";
 import DeleteGroupModal from "../components/modals/DeleteGroupModal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
@@ -10,7 +11,7 @@ const inputStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm 
 const emptyVehicle = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "" };
 
 export default function Groups({ selectedGroupId }) {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [groups, setGroups] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +19,8 @@ export default function Groups({ selectedGroupId }) {
   const [modal, setModal] = useState(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
+  const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
+  const [groupForMember, setGroupForMember] = useState(null);
   const [groupToDelete, setGroupToDelete] = useState(null);
   const [activeGroupId, setActiveGroupId] = useState(null);
   const [groupName, setGroupName] = useState("");
@@ -33,7 +36,11 @@ export default function Groups({ selectedGroupId }) {
     setLoading(true);
     setError("");
     try {
-      const [groupList, vehicleList] = await Promise.all([groupsApi.list(), vehiclesApi.list()]);
+      const [groupList, vehicleList] = await Promise.all([
+        groupsApi.list(),
+        vehiclesApi.list(),
+        refreshUser(),
+      ]);
       setGroups(groupList.data);
       setVehicles(vehicleList.data);
     } catch (e) {
@@ -45,7 +52,7 @@ export default function Groups({ selectedGroupId }) {
 
   useEffect(() => {
     let isMounted = true;
-    Promise.all([groupsApi.list(), vehiclesApi.list()])
+    Promise.all([groupsApi.list(), vehiclesApi.list(), refreshUser()])
       .then(([groupList, vehicleList]) => {
         if (!isMounted) return;
         setGroups(groupList.data);
@@ -67,6 +74,8 @@ export default function Groups({ selectedGroupId }) {
     setModal(null);
     setIsDeleteModalOpen(false);
     setIsAddVehicleModalOpen(false);
+    setIsAddMemberModalOpen(false);
+    setGroupForMember(null);
     setGroupToDelete(null);
     setActiveGroupId(null);
     setError("");
@@ -89,7 +98,13 @@ export default function Groups({ selectedGroupId }) {
       setSaving(false);
     }
   };
-  const member = (group) => group.members.find((item) => item.user_id === user?.id); const admin = (group) => member(group)?.role?.toLowerCase() === "admin"; const canAdd = (group) => admin(group) || member(group)?.can_add_vehicle; const canRemove = (group) => admin(group) || member(group)?.can_remove_vehicle; const personalVehicles = vehicles.filter((item) => item.owner_id === user?.id && !item.group_id);
+  const member = (group) => group.members.find((item) => item.user_id === user?.id);
+  const admin = (group) => member(group)?.role?.toUpperCase() === "ADMIN";
+  const isDriver = (group) => member(group)?.role?.toUpperCase() === "DRIVER";
+  const canAdd = (group) => admin(group);
+  const canRemove = (group) => admin(group);
+  const canCreateGroups = user?.can_create_groups !== false;
+  const personalVehicles = vehicles.filter((item) => item.owner_id === user?.id && !item.group_id);
   const copy = async (code) => { await navigator.clipboard.writeText(code); setCopiedCode(code); window.setTimeout(() => setCopiedCode(""), 1500); };
   const submitVehicle = (event) => { event.preventDefault(); run(async () => { if (personalVehicleId) await groupsApi.assignPersonalVehicle(activeGroupId, Number(personalVehicleId)); else await vehiclesApi.create({ ...vehicle, group_id: activeGroupId, notes: vehicle.notes || null }); setVehicle(emptyVehicle); setPersonalVehicleId(""); }, "Impossibile aggiungere il veicolo al gruppo."); };
   return (
@@ -101,13 +116,15 @@ export default function Groups({ selectedGroupId }) {
         </div>
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setModal("create")}
-            className="rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-garage-accent"
-          >
-            + Crea Gruppo
-          </button>
+          {canCreateGroups && (
+            <button
+              type="button"
+              onClick={() => setModal("create")}
+              className="rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-garage-accent"
+            >
+              + Crea Gruppo
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setModal("join")}
@@ -189,7 +206,21 @@ export default function Groups({ selectedGroupId }) {
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   {/* Colonna Membri */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-garage-primary">Membri ({group.members.length})</h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-garage-primary">Membri ({group.members.length})</h3>
+                      {admin(group) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupForMember(group);
+                            setIsAddMemberModalOpen(true);
+                          }}
+                          className="text-xs font-bold text-garage-accent hover:underline"
+                        >
+                          + Aggiungi
+                        </button>
+                      )}
+                    </div>
                     <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/40">
                       {group.members.map((item) => (
                         <div key={item.user_id} className="p-3">
@@ -201,23 +232,26 @@ export default function Groups({ selectedGroupId }) {
                             <span className="text-xs font-bold text-garage-accent">{item.role}</span>
                           </div>
                           {admin(group) && item.user_id !== user?.id && (
-                            <div className="mt-2 flex gap-2">
-                              <button
-                                type="button"
-                                disabled={item.role.toLowerCase() === "admin"}
-                                onClick={() =>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              {/* Selettore rapido del ruolo */}
+                              <select
+                                value={item.role.toUpperCase()}
+                                onChange={(e) =>
                                   run(
                                     () =>
                                       groupsApi.updateMember(group.id, item.user_id, {
-                                        role: "admin",
+                                        role: e.target.value,
                                       }),
                                     "Impossibile aggiornare il ruolo."
                                   )
                                 }
-                                className="rounded-lg border border-garage-accent px-2 py-1 text-xs font-bold text-garage-accent disabled:opacity-40"
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-garage-accent focus:outline-none"
                               >
-                                Rendi Admin
-                              </button>
+                                <option value="ADMIN">ADMIN (Amministratore)</option>
+                                <option value="MEMBER">MEMBER (Membro Standard)</option>
+                                <option value="DRIVER">DRIVER (Autista - Sola Lettura Turni)</option>
+                              </select>
+
                               <button
                                 type="button"
                                 onClick={() =>
@@ -226,7 +260,7 @@ export default function Groups({ selectedGroupId }) {
                                     "Impossibile rimuovere il membro."
                                   )
                                 }
-                                className="rounded-lg border border-red-200 px-2 py-1 text-xs font-bold text-red-700"
+                                className="rounded-lg border border-red-200 px-2 py-1 text-xs font-bold text-red-700 transition hover:bg-red-50"
                               >
                                 Rimuovi
                               </button>
@@ -301,6 +335,17 @@ export default function Groups({ selectedGroupId }) {
           })
         )}
       </section>
+
+      {/* Modale Aggiungi Membro / Autista */}
+      <AddMemberModal
+        group={groupForMember}
+        isOpen={isAddMemberModalOpen}
+        onClose={close}
+        onSuccess={(msg) => {
+          showSuccess(msg);
+          load();
+        }}
+      />
 
       {/* Modale Eliminazione Gruppo */}
       <DeleteGroupModal

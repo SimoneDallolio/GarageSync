@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import BottomNav from "../components/BottomNav";
 import DesktopSidebar from "../components/DesktopSidebar";
+import { useAuth } from "../context/AuthContext";
 import Calendar from "./Calendar";
 import Groups from "./Groups";
 import Home from "./Home";
@@ -9,8 +10,14 @@ import Profile from "./Profile";
 import Vehicles from "./Vehicles";
 
 export default function Dashboard() {
+  const { refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState("home");
   const [selectedGroupId, setSelectedGroupId] = useState(null);
+
+  // Al cambio di vista (tab), rinfresca lo stato dell'utente corrente (es. permessi can_create_groups)
+  useEffect(() => {
+    refreshUser();
+  }, [activeTab, refreshUser]);
 
   const navigateFromHome = (tab, groupId = null) => {
     setSelectedGroupId(groupId);

@@ -130,12 +130,17 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gruppo non trovato.")
 
         membership = get_group_membership(db, group.id, current_user.id)
-        if membership is None or (
-            membership.role != GroupRole.ADMIN and not membership.can_add_vehicle
-        ):
+        if membership is None or membership.role != GroupRole.ADMIN:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Non hai il permesso di aggiungere veicoli in questo gruppo.",
+                detail="Solo l'amministratore del gruppo può creare o aggiungere veicoli nel gruppo.",
+            )
+    else:
+        # Se è un veicolo personale, un utente marcato come DRIVER globale non può possedere o creare veicoli personali
+        if not getattr(current_user, "can_create_groups", True):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Gli autisti non sono abilitati alla gestione di veicoli personali.",
             )
 
     # Gestione device_uid e device_api_key
@@ -249,18 +254,22 @@ def update_vehicle(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Per assegnare un veicolo a un gruppo usa l'endpoint del gruppo.",
         )
-    # La rimozione dal gruppo è consentita anche a chi possiede il permesso
-    # specifico can_remove_vehicle; le altre modifiche restano riservate a ADMIN.
-    is_group_removal = set(updates) == {"group_id"} and updates["group_id"] is None
-    can_remove_from_group = can_manage_group_vehicle(
-        db, vehicle, current_user.id, permission="can_remove_vehicle"
-    )
-    can_edit_group_vehicle = can_manage_group_vehicle(db, vehicle, current_user.id)
-    if not is_owner and not (is_group_removal and can_remove_from_group) and not can_edit_group_vehicle:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Non hai il permesso di modificare questo veicolo.",
-        )
+    # Per veicoli di gruppo, solo l'ADMIN del gruppo può modificare dati, targa, parametri o telemetria.
+    # Blocca esplicitamente sia MEMBER che DRIVER.
+    if vehicle.group_id is not None:
+        membership = get_group_membership(db, vehicle.group_id, current_user.id)
+        if membership is None or membership.role != GroupRole.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo l'amministratore del gruppo può modificare i veicoli del gruppo.",
+            )
+    else:
+        # Per veicoli personali, solo il proprietario può modificarli
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Non hai il permesso di modificare questo veicolo.",
+            )
 
     license_plate = updates.get("license_plate")
     if license_plate is not None and license_plate != vehicle.license_plate:
@@ -309,14 +318,22 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db), current_user:
     """
     vehicle = get_vehicle_or_404(db, vehicle_id)
     is_owner = vehicle.owner_id == current_user.id
-    can_remove_from_group = can_manage_group_vehicle(
-        db, vehicle, current_user.id, permission="can_remove_vehicle"
-    )
-    if not is_owner and not can_remove_from_group:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Non hai il permesso di eliminare questo veicolo.",
-        )
+    # Per veicoli di gruppo, solo l'ADMIN del gruppo può eliminare il veicolo.
+    # Blocca esplicitamente sia MEMBER che DRIVER.
+    if vehicle.group_id is not None:
+        membership = get_group_membership(db, vehicle.group_id, current_user.id)
+        if membership is None or membership.role != GroupRole.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo l'amministratore del gruppo può eliminare i veicoli del gruppo.",
+            )
+    else:
+        # Per veicoli personali, solo il proprietario può eliminarli
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Non hai il permesso di eliminare questo veicolo.",
+            )
 
     db.delete(vehicle)
     db.commit()

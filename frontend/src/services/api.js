@@ -30,8 +30,11 @@ export const groupsApi = {
   create: (name) => api.post("/groups/", { name }),
   join: (inviteCode) => api.post("/groups/join", { invite_code: inviteCode }),
   delete: (groupId) => api.delete(`/groups/${groupId}`),
+  addMember: (groupId, data) => api.post(`/groups/${groupId}/members`, data),
   updateMember: (groupId, userId, data) => api.patch(`/groups/${groupId}/members/${userId}`, data),
   removeMember: (groupId, userId) => api.delete(`/groups/${groupId}/members/${userId}`),
+  getAvailableDrivers: (groupId, params) =>
+    api.get(`/groups/${groupId}/available-drivers`, { params }),
   assignPersonalVehicle: (groupId, vehicleId) => api.post(`/groups/${groupId}/vehicles/${vehicleId}`),
 };
 
@@ -46,6 +49,7 @@ export const vehiclesApi = {
 export const bookingsApi = {
   list: (params) => api.get("/bookings/", { params }),
   create: (booking) => api.post("/bookings/", booking),
+  update: (bookingId, booking) => api.patch(`/bookings/${bookingId}`, booking),
   remove: (bookingId) => api.delete(`/bookings/${bookingId}`),
   listByVehicle: (vehicleId) => api.get(`/bookings/vehicle/${vehicleId}`),
 };

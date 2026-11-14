@@ -4,6 +4,7 @@ import Modal from "../components/Modal";
 import GroupDetailsModal from "../components/modals/GroupDetailsModal";
 import VehicleTypeIcon, { VEHICLE_TYPE_CONFIG } from "../components/VehicleTypeIcon";
 import { useAuth } from "../context/AuthContext";
+import { useGroupPermissions } from "../hooks/useGroupPermissions";
 import { bookingsApi, groupsApi, vehiclesApi } from "../services/api";
 
 const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" };
@@ -14,7 +15,7 @@ function EmptyState({ title, description, children }) {
 }
 
 export default function Home({ onNavigate }) {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [groups, setGroups] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -28,6 +29,8 @@ export default function Home({ onNavigate }) {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [copiedCode, setCopiedCode] = useState("");
 
+  const { canCreateGroups, hasAdminGroups } = useGroupPermissions(groups);
+
   const loadData = async () => {
     setLoading(true); setError("");
     try {
@@ -35,6 +38,7 @@ export default function Home({ onNavigate }) {
         groupsApi.list(),
         vehiclesApi.list(),
         bookingsApi.list().catch(() => ({ data: [] })),
+        refreshUser(),
       ]);
       setGroups(groupsResponse.data);
       setVehicles(vehiclesResponse.data);
@@ -109,7 +113,7 @@ export default function Home({ onNavigate }) {
                 <h2 className="text-lg font-bold text-garage-primary">I Miei Gruppi</h2>
                 <p className="text-xs text-slate-500">I gruppi a cui partecipi o che amministri</p>
               </div>
-              {groups.length > 0 && (
+              {groups.length > 0 && canCreateGroups && (
                 <button
                   onClick={() => setModal("createGroup")}
                   className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
@@ -163,11 +167,13 @@ export default function Home({ onNavigate }) {
                 })}
               </div>
             ) : (
-              <EmptyState title="Non fai ancora parte di un gruppo" description="Crea un gruppo per condividere veicoli o usa un codice invito.">
+              <EmptyState title="Non fai ancora parte di un gruppo" description="Partecipa a un gruppo per condividere veicoli o usa un codice invito.">
                 <div className="mt-4 flex flex-wrap justify-center gap-3">
-                  <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
-                    Crea Gruppo
-                  </button>
+                  {canCreateGroups && (
+                    <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                      Crea Gruppo
+                    </button>
+                  )}
                   <button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-4 py-2.5 text-xs font-bold text-garage-accent">
                     Unisciti con Codice
                   </button>
@@ -183,7 +189,7 @@ export default function Home({ onNavigate }) {
                 <h2 className="text-lg font-bold text-garage-primary">I Miei Veicoli</h2>
                 <p className="text-xs text-slate-500">I tuoi mezzi personali e dei gruppi</p>
               </div>
-              {vehicles.length > 0 && (
+              {vehicles.length > 0 && (hasAdminGroups || canCreateGroups) && (
                 <button
                   onClick={() => setModal("vehicle")}
                   className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
@@ -222,10 +228,12 @@ export default function Home({ onNavigate }) {
                 ))}
               </div>
             ) : (
-              <EmptyState title="Nessun veicolo registrato" description="Aggiungi il tuo primo veicolo al garage.">
-                <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
-                  Aggiungi Veicolo
-                </button>
+              <EmptyState title="Nessun veicolo registrato" description="Nessun veicolo disponibile nel garage.">
+                {(hasAdminGroups || canCreateGroups) && (
+                  <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                    Aggiungi Veicolo
+                  </button>
+                )}
               </EmptyState>
             )}
           </section>

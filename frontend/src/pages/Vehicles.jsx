@@ -88,10 +88,36 @@ export default function Vehicles() {
     const membership = groupsById.get(vehicle.group_id)?.members.find(
       (member) => member.user_id === user?.id,
     );
-    return membership?.role?.toLowerCase() === "admin";
+    return membership?.role?.toUpperCase() === "ADMIN";
   };
 
-  const canDelete = (vehicle) => vehicle.owner_id === user?.id || isGroupAdmin(vehicle);
+  const isVehicleDriver = (vehicle) => {
+    if (!vehicle.group_id) return user?.can_create_groups === false;
+    const membership = groupsById.get(vehicle.group_id)?.members.find(
+      (member) => member.user_id === user?.id,
+    );
+    return membership?.role?.toUpperCase() === "DRIVER";
+  };
+
+  const canEditVehicle = (vehicle) => {
+    if (isVehicleDriver(vehicle)) return false;
+    if (vehicle.group_id) return isGroupAdmin(vehicle);
+    return vehicle.owner_id === user?.id && user?.can_create_groups !== false;
+  };
+
+  const canDelete = (vehicle) => {
+    if (isVehicleDriver(vehicle)) return false;
+    if (vehicle.group_id) return isGroupAdmin(vehicle);
+    return vehicle.owner_id === user?.id && user?.can_create_groups !== false;
+  };
+
+  const canAddVehicle = useMemo(() => {
+    if (user?.can_create_groups === false) return false;
+    const hasAdminGroup = groups.some((g) =>
+      g.members.some((m) => m.user_id === user?.id && m.role?.toUpperCase() === "ADMIN"),
+    );
+    return hasAdminGroup || user?.can_create_groups !== false;
+  }, [user, groups]);
 
   const openCreate = () => {
     setVehicleForm(EMPTY_VEHICLE);
@@ -263,13 +289,15 @@ export default function Vehicles() {
           <h1 className="text-2xl font-bold text-garage-primary">Veicoli</h1>
           <p className="mt-1 text-sm text-slate-500">Posizione, dettagli e disponibilità.</p>
         </div>
-        <button
-          className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent"
-          onClick={openCreate}
-          type="button"
-        >
-          + Aggiungi
-        </button>
+        {canAddVehicle && (
+          <button
+            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent"
+            onClick={openCreate}
+            type="button"
+          >
+            + Aggiungi
+          </button>
+        )}
       </header>
 
       {error && !modal && (
@@ -281,10 +309,12 @@ export default function Vehicles() {
       {!loading && vehicles.length === 0 && (
         <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
           <p className="font-semibold text-garage-primary">Nessun veicolo registrato</p>
-          <p className="mt-1 text-sm text-slate-500">Aggiungi il primo veicolo alla tua garage.</p>
-          <button className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white" onClick={openCreate} type="button">
-            Aggiungi Veicolo
-          </button>
+          <p className="mt-1 text-sm text-slate-500">Nessun veicolo disponibile nel garage.</p>
+          {canAddVehicle && (
+            <button className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white" onClick={openCreate} type="button">
+              Aggiungi Veicolo
+            </button>
+          )}
         </div>
       )}
 
@@ -292,8 +322,8 @@ export default function Vehicles() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {vehicles.map((vehicle) => {
           const group = vehicle.group_id ? groupsById.get(vehicle.group_id) : null;
-          const ownedByUser = vehicle.owner_id === user?.id;
-          const canEdit = ownedByUser || isGroupAdmin(vehicle);
+          const canEdit = canEditVehicle(vehicle);
+          const canDel = canDelete(vehicle);
           return (
             <VehicleCard
               key={vehicle.id}
@@ -301,7 +331,7 @@ export default function Vehicles() {
               group={group}
               user={user}
               canEdit={canEdit}
-              canDelete={canDelete(vehicle)}
+              canDelete={canDel}
               onOpenLocation={openLocation}
               onOpenEdit={openEdit}
               onOpenDelete={(veh) => {

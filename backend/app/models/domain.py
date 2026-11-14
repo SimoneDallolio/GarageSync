@@ -14,7 +14,7 @@ class GroupRole(str, enum.Enum):
 
     ADMIN = "ADMIN"
     MEMBER = "MEMBER"
-    VIEWER = "VIEWER"
+    DRIVER = "DRIVER"
 
 
 class GroupMember(Base):
@@ -50,12 +50,23 @@ class User(Base):
     google_access_token = Column(Text, nullable=True)
     google_refresh_token = Column(Text, nullable=True)
     email_notifications_enabled = Column(Boolean, default=True, nullable=False)
+    can_create_groups = Column(Boolean, default=True, nullable=False)
 
     personal_vehicles = relationship("Vehicle", back_populates="owner")
     group_associations = relationship(
         "GroupMember", back_populates="user", cascade="all, delete-orphan"
     )
-    bookings = relationship("Booking", back_populates="user", cascade="all, delete-orphan")
+    bookings = relationship(
+        "Booking",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        foreign_keys="[Booking.user_id]",
+    )
+    assigned_bookings = relationship(
+        "Booking",
+        back_populates="driver",
+        foreign_keys="[Booking.driver_id]",
+    )
 
 
 class Group(Base):
@@ -114,10 +125,12 @@ class Booking(Base):
     id = Column(Integer, primary_key=True, index=True)
     vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    driver_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     google_event_id = Column(String(255), nullable=True, index=True)
 
     vehicle = relationship("Vehicle", back_populates="bookings")
-    user = relationship("User", back_populates="bookings")
+    user = relationship("User", back_populates="bookings", foreign_keys=[user_id])
+    driver = relationship("User", back_populates="assigned_bookings", foreign_keys=[driver_id])

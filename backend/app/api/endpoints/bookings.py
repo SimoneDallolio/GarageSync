@@ -4,20 +4,27 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import check_can_manage_booking, get_user_group_membership, get_user_group_role
 from app.api.endpoints.vehicles import can_access_vehicle, get_vehicle_or_404
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.domain import Booking, GroupMember, GroupRole, User, Vehicle
-from app.schemas.booking import BookingCreate, BookingOut, normalize_datetime
+from app.schemas.booking import BookingCreate, BookingOut, BookingUpdate, normalize_datetime
+from app.services.booking_service import check_booking_conflicts, validate_driver_assignment
 from app.utils.datetime import utc_now
 
 logger = logging.getLogger("garagesync.bookings")
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
+
 def booking_query():
-    """Query SQLAlchemy per recuperare prenotazioni con relazioni utente e veicolo, utile per serializzazione."""
-    return select(Booking).options(joinedload(Booking.user), joinedload(Booking.vehicle))
+    """Query SQLAlchemy per recuperare prenotazioni con relazioni utente creatore, driver e veicolo."""
+    return select(Booking).options(
+        joinedload(Booking.user),
+        joinedload(Booking.driver),
+        joinedload(Booking.vehicle),
+    )
 
 
 def serialize_booking(booking: Booking) -> BookingOut:
@@ -26,14 +33,20 @@ def serialize_booking(booking: Booking) -> BookingOut:
     if booking.vehicle is not None:
         vehicle_name = f"{booking.vehicle.brand} {booking.vehicle.model}"
 
+    driver_full_name = None
+    if booking.driver is not None:
+        driver_full_name = booking.driver.full_name
+
     return BookingOut(
         id=booking.id,
         vehicle_id=booking.vehicle_id,
         user_id=booking.user_id,
+        driver_id=booking.driver_id,
         start_time=booking.start_time,
         end_time=booking.end_time,
         created_at=booking.created_at,
         user_full_name=booking.user.full_name if booking.user is not None else None,
+        driver_full_name=driver_full_name,
         vehicle_name=vehicle_name,
         google_event_id=booking.google_event_id,
     )
@@ -56,21 +69,17 @@ def require_vehicle_access(db: Session, vehicle: Vehicle, user_id: int) -> None:
         )
 
 
-def is_group_admin_for_vehicle(db: Session, vehicle: Vehicle, user_id: int) -> bool:
-    """Indica se l'utente è ADMIN del gruppo che possiede il veicolo."""
-    if vehicle.group_id is None: #se non appartiene a gruppi
-        return False
-    membership = db.get(GroupMember, {"group_id": vehicle.group_id, "user_id": user_id})
-    return membership is not None and membership.role == GroupRole.ADMIN # true se il record esiste ed è admin
-
-
 @router.post("/", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
-def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> BookingOut:
-    """Crea una prenotazione futura senza sovrapposizioni sullo stesso veicolo.
+def create_booking(
+    payload: BookingCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BookingOut:
+    """Crea una prenotazione futura senza sovrapposizioni su veicolo e autista.
 
-    Risponde con 201; 400 per intervallo non valido, passato o occupato, 403 se
-    il veicolo non è accessibile, 404 per veicolo assente e 401 senza JWT.
-    Invia notifiche email via SMTP in background a tutti i membri del gruppo.
+    Risponde con 201; 400 per intervallo non valido o nel passato; 403 per DRIVER o senza accesso;
+    409 se veicolo o autista sono già occupati; 404 se veicolo non esiste.
     """
     if payload.end_time <= payload.start_time:
         raise HTTPException(
@@ -86,50 +95,48 @@ def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: 
     vehicle = get_vehicle_or_404(db, payload.vehicle_id)
     require_vehicle_access(db, vehicle, current_user.id)
 
-    # Due intervalli si sovrappongono se ognuno inizia prima che l'altro termini.
-    overlapping_booking = db.scalar(
-        select(Booking.id).where(
-            and_(
-                Booking.vehicle_id == vehicle.id,
-                payload.start_time < Booking.end_time,
-                payload.end_time > Booking.start_time,
-            )
-        )
-    )
-    if overlapping_booking is not None:
+    # Se il veicolo appartiene a un gruppo, controlla il ruolo dell'utente corrente
+    role = get_user_group_role(db, vehicle.group_id, current_user.id)
+    if role == GroupRole.DRIVER:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Il veicolo è già prenotato nell'intervallo selezionato.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Gli autisti (DRIVER) non hanno i permessi per creare prenotazioni.",
         )
+
+    # Determina l'autista assegnato (driver_id) - se non specificato resta None
+    driver_id = payload.driver_id
+
+    # Validazione appartenenza e ruolo DRIVER
+    validate_driver_assignment(db, vehicle, driver_id)
+
+    # Controllo sovrapposizioni temporali su veicolo ed eventuale autista
+    check_booking_conflicts(db, vehicle.id, driver_id, payload.start_time, payload.end_time)
 
     booking = Booking(
         vehicle_id=vehicle.id,
         user_id=current_user.id,
+        driver_id=driver_id,
         start_time=payload.start_time,
         end_time=payload.end_time,
     )
     db.add(booking)
     db.commit()
 
-    # 3. Sincronizzazione Google Calendar: se chi prenota ha collegato Google Calendar,
-    # crea l'evento sul suo calendario e invita tutti i membri del gruppo come partecipanti.
-    # In alternativa, se chi prenota non è collegato ma il veicolo appartiene a un gruppo,
-    # effettua il fallback sul proprietario del veicolo con Google Calendar connesso.
+    # Sincronizzazione Google Calendar (opzionale)
     calendar_tokens = current_user.google_tokens if payload.sync_to_google_calendar else None
     token_owner = current_user
 
-    if not calendar_tokens and vehicle.group_id is not None: # se non ho token ma il veicolo appartiene a un gruppo
-        # fallback: cerca un membro del gruppo con Google Calendar collegato
+    if not calendar_tokens and vehicle.group_id is not None:
         if vehicle.owner_id:
             owner = db.get(User, vehicle.owner_id)
             if owner and owner.google_tokens:
                 calendar_tokens = owner.google_tokens
                 token_owner = owner
 
-    if calendar_tokens: # se ho token google calendar, creo l'evento sul calendario dell'utente connesso
+    if calendar_tokens:
         from app.services.google_calendar import create_calendar_event
 
-        attendees_emails: list[str] = [] # lista email dei membri del gruppo da invitare all'evento
+        attendees_emails: list[str] = []
         if vehicle.group_id is not None:
             group_members_stmt = (
                 select(User.email)
@@ -144,7 +151,7 @@ def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: 
             ]
 
         vehicle_title = f"{vehicle.brand} {vehicle.model}"
-        event_id, updated_tokens = create_calendar_event( # creazione evento calendar
+        event_id, updated_tokens = create_calendar_event(
             tokens_json=calendar_tokens,
             vehicle_name=vehicle_title,
             user_name=current_user.full_name,
@@ -153,18 +160,18 @@ def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: 
             notes=vehicle.notes,
             attendees_emails=attendees_emails,
         )
-        if updated_tokens: # se i token sono stati aggiornati (refresh), li salvo nel database
+        if updated_tokens:
             token_owner.google_tokens = updated_tokens
             db.add(token_owner)
-        if event_id: # se l'evento è stato creato con successo, salvo l'ID dell'evento Google Calendar nella prenotazione
+        if event_id:
             booking.google_event_id = event_id
         db.commit()
 
-    # 4. Invio notifiche email tramite server SMTP a tutti i membri del gruppo con notifiche attive
+    # Notifiche email via Brevo / SMTP ai membri del gruppo con notifiche attive
     if vehicle.group_id is not None:
         from app.services.email_service import send_booking_notification_email_smtp
 
-        members_stmt = (  # Membri con notifiche email abilitate (escluso chi prenota)
+        members_stmt = (
             select(User.email)
             .join(GroupMember, GroupMember.user_id == User.id)
             .where(
@@ -177,7 +184,7 @@ def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: 
 
         if recipients:
             logger.info(
-                "Schedulazione notifica email SMTP per %d membri del gruppo %s | vehicle_id=%s",
+                "Schedulazione notifica email per %d membri del gruppo %s | vehicle_id=%s",
                 len(recipients),
                 vehicle.group_id,
                 vehicle.id,
@@ -186,14 +193,11 @@ def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: 
                 send_booking_notification_email_smtp,
                 recipients=recipients,
                 vehicle_name=f"{vehicle.brand} {vehicle.model}",
-                license_plate=vehicle.license_plate,
                 user_name=current_user.full_name,
                 start_time=payload.start_time,
                 end_time=payload.end_time,
                 notes=vehicle.notes,
             )
-        else:
-            logger.info("Nessun membro del gruppo %s ha le notifiche email attive.", vehicle.group_id)
 
     created_booking = db.scalar(booking_query().where(Booking.id == booking.id))
     return serialize_booking(created_booking)
@@ -206,11 +210,10 @@ def list_bookings(
     start_date: datetime | None = Query(default=None),
     end_date: datetime | None = Query(default=None),
 ) -> list[BookingOut]:
-    """Elenca prenotazioni personali e dei veicoli dei gruppi dell'utente.
+    """Elenca prenotazioni personali e di gruppo accessibili all'utente.
 
-    I filtri opzionali `start_date` e `end_date` selezionano gli eventi che
-    intersecano la finestra calendario. Risponde con 200, 400 per date non valide
-    e 401 senza JWT.
+    Per i gruppi in cui l'utente ha ruolo DRIVER, restituisce esclusivamente
+    i turni a lui assegnati (`driver_id == current_user.id`).
     """
     if start_date is not None:
         start_date = normalize_datetime(start_date)
@@ -222,23 +225,32 @@ def list_bookings(
             detail="end_date deve essere successiva a start_date.",
         )
 
-    member_group_ids = select(GroupMember.group_id).where(GroupMember.user_id == current_user.id)
-    conditions = [
-        or_(
-            Booking.user_id == current_user.id,
-            Vehicle.group_id.in_(member_group_ids),
-        )
+    # Recupera tutte le membership dell'utente con i rispettivi ruoli
+    user_memberships = db.scalars(
+        select(GroupMember).where(GroupMember.user_id == current_user.id)
+    ).all()
+
+    driver_group_ids = [m.group_id for m in user_memberships if m.role == GroupRole.DRIVER]
+    standard_group_ids = [m.group_id for m in user_memberships if m.role != GroupRole.DRIVER]
+
+    visibility_conditions = [
+        Booking.user_id == current_user.id,
+        Booking.driver_id == current_user.id,
     ]
-    # Il filtro conserva gli eventi che intersecano almeno in parte l'intervallo calendario.
+    if standard_group_ids:
+        visibility_conditions.append(Vehicle.group_id.in_(standard_group_ids))
+
+    query_conditions = [or_(*visibility_conditions)]
+
     if start_date is not None:
-        conditions.append(Booking.end_time > start_date)
+        query_conditions.append(Booking.end_time > start_date)
     if end_date is not None:
-        conditions.append(Booking.start_time < end_date)
+        query_conditions.append(Booking.start_time < end_date)
 
     bookings = db.scalars(
         booking_query()
         .join(Booking.vehicle)
-        .where(and_(*conditions))
+        .where(and_(*query_conditions))
         .order_by(Booking.start_time)
     ).all()
     return [serialize_booking(booking) for booking in bookings]
@@ -250,36 +262,132 @@ def list_vehicle_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[BookingOut]:
-    """Restituisce il calendario completo di un singolo veicolo accessibile.
+    """Restituisce il calendario di un singolo veicolo accessibile.
 
-    Risponde con 200, 403 se l'utente non ha accesso, 404 per veicolo assente e
-    401 senza JWT.
+    Se l'utente ha ruolo DRIVER nel gruppo del veicolo, vede solo i propri turni.
     """
     vehicle = get_vehicle_or_404(db, vehicle_id)
     require_vehicle_access(db, vehicle, current_user.id)
-    bookings = db.scalars(
-        booking_query()
-        .where(Booking.vehicle_id == vehicle.id)
-        .order_by(Booking.start_time)
-    ).all()
+
+    role = get_user_group_role(db, vehicle.group_id, current_user.id)
+    query = booking_query().where(Booking.vehicle_id == vehicle.id)
+
+    if role == GroupRole.DRIVER:
+        query = query.where(
+            or_(
+                Booking.driver_id == current_user.id,
+                and_(Booking.driver_id.is_(None), Booking.user_id == current_user.id),
+            )
+        )
+
+    bookings = db.scalars(query.order_by(Booking.start_time)).all()
     return [serialize_booking(booking) for booking in bookings]
 
 
-@router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_booking(booking_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Response:
-    """Elimina una prenotazione propria o una prenotazione di gruppo da ADMIN.
+@router.patch("/{booking_id}", response_model=BookingOut)
+@router.put("/{booking_id}", response_model=BookingOut)
+def update_booking(
+    booking_id: int,
+    payload: BookingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BookingOut:
+    """Modifica una prenotazione esistente (veicolo, orari o autista).
 
-    Risponde con 204; l'autore può sempre cancellare la propria prenotazione,
-    mentre gli ADMIN possono cancellare quelle dei veicoli del gruppo. Restituisce
-    403, 404 o 401 se i controlli non sono superati.
+    Autorizzazioni centralizzate: ADMIN gestisce tutte le prenotazioni del gruppo,
+    MEMBER gestisce solo le proprie, DRIVER non ha accesso.
     """
     booking = get_booking_or_404(db, booking_id)
-    is_author = booking.user_id == current_user.id
-    is_group_admin = is_group_admin_for_vehicle(db, booking.vehicle, current_user.id)
-    if not is_author and not is_group_admin:
+
+    can_manage, error_msg = check_can_manage_booking(db, booking, current_user.id)
+    if not can_manage:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Non hai il permesso di eliminare questa prenotazione.",
+            detail=error_msg or "Non hai il permesso di modificare questa prenotazione.",
+        )
+
+    new_vehicle_id = payload.vehicle_id or booking.vehicle_id
+    update_data = payload.model_dump(exclude_unset=True)
+    if "driver_id" in update_data:
+        new_driver_id = payload.driver_id
+    else:
+        new_driver_id = booking.driver_id
+
+    new_start = payload.start_time or booking.start_time
+    new_end = payload.end_time or booking.end_time
+
+    if new_end <= new_start:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="L'orario di fine deve essere successivo all'orario di inizio.",
+        )
+
+    target_vehicle = get_vehicle_or_404(db, new_vehicle_id)
+    require_vehicle_access(db, target_vehicle, current_user.id)
+
+    # Validazione appartenenza e ruolo DRIVER
+    validate_driver_assignment(db, target_vehicle, new_driver_id)
+
+    # Controllo sovrapposizioni escludendo la prenotazione corrente
+    check_booking_conflicts(
+        db, new_vehicle_id, new_driver_id, new_start, new_end, exclude_booking_id=booking.id
+    )
+
+    booking.vehicle_id = new_vehicle_id
+    booking.driver_id = new_driver_id
+    booking.start_time = new_start
+    booking.end_time = new_end
+    db.commit()
+    db.refresh(booking)
+
+    # Se l'evento era sincronizzato con Google Calendar, aggiornalo
+    if booking.google_event_id:
+        from app.services.google_calendar import update_calendar_event
+
+        booking_owner = booking.user or db.get(User, booking.user_id)
+        if booking_owner and booking_owner.google_tokens:
+            vehicle_title = f"{target_vehicle.brand} {target_vehicle.model}"
+            driver_name = None
+            if booking.driver:
+                driver_name = booking.driver.full_name
+            elif booking.driver_id:
+                d_user = db.get(User, booking.driver_id)
+                if d_user:
+                    driver_name = d_user.full_name
+            user_display = driver_name or booking_owner.full_name
+
+            _, updated_tokens = update_calendar_event(
+                tokens_json=booking_owner.google_tokens,
+                event_id=booking.google_event_id,
+                vehicle_name=vehicle_title,
+                user_name=user_display,
+                start_time=new_start,
+                end_time=new_end,
+                notes=target_vehicle.notes,
+            )
+            if updated_tokens:
+                booking_owner.google_tokens = updated_tokens
+                db.add(booking_owner)
+                db.commit()
+
+    updated_booking = db.scalar(booking_query().where(Booking.id == booking.id))
+    return serialize_booking(updated_booking)
+
+
+@router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Elimina una prenotazione. ADMIN gestisce tutto il gruppo, MEMBER solo le proprie."""
+    booking = get_booking_or_404(db, booking_id)
+
+    can_manage, error_msg = check_can_manage_booking(db, booking, current_user.id)
+    if not can_manage:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=error_msg or "Non hai il permesso di eliminare questa prenotazione.",
         )
 
     # Se l'evento era sincronizzato con Google Calendar, lo eliminiamo

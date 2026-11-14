@@ -1,8 +1,7 @@
 """Schemi Pydantic per creazione, consultazione e gestione dei gruppi."""
 
 from datetime import datetime
-
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.domain import GroupRole
 
@@ -51,6 +50,47 @@ class GroupJoin(BaseModel):
     invite_code: str = Field(min_length=6, max_length=64)
 
 
+class GroupMemberCreate(BaseModel):
+    """Payload per aggiungere un utente esistente o crearne uno nuovo nel gruppo (solo ADMIN)."""
+
+    email: EmailStr
+    role: str = "MEMBER"
+    create_new_account: bool = False
+    first_name: str | None = None
+    last_name: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if normalized not in ("MEMBER", "DRIVER"):
+            raise ValueError("Ruolo non valido per l'aggiunta. Usa MEMBER o DRIVER.")
+        return normalized
+
+
+class GroupMemberAddResponse(BaseModel):
+    """Risposta all'aggiunta di un membro con eventuale password provvisoria."""
+
+    member: GroupMemberOut
+    temporary_password: str | None = None
+    account_created: bool = False
+
+
+class AvailableDriverOut(BaseModel):
+    """Dati di un autista con disponibilità temporale."""
+
+    user_id: int
+    full_name: str
+    email: str
+    is_available: bool = True
+    busy_reason: str | None = None
+
+
 class GroupMemberUpdate(BaseModel):
     """Campi che un amministratore può modificare per un membro. Usato nella PATCH /groups/{group_id}/members/{user_id}."""
 
@@ -67,5 +107,5 @@ class GroupMemberUpdate(BaseModel):
             return value
         normalized = value.upper()
         if normalized not in GroupRole.__members__:
-            raise ValueError("Ruolo non valido. Usa ADMIN, MEMBER o VIEWER.")
+            raise ValueError("Ruolo non valido. Usa ADMIN, MEMBER o DRIVER.")
         return normalized

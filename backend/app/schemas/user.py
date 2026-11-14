@@ -74,6 +74,7 @@ class UserOut(BaseModel):
     has_google_calendar: bool = False
     is_calendar_connected: bool = False
     email_notifications_enabled: bool = True
+    can_create_groups: bool = True
 
     # Calcolo dinamico dello stato di connessione a Google Calendar in base ai token dell'utente
     @model_validator(mode="after")
