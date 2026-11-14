@@ -13,20 +13,40 @@ def setup_logging() -> logging.Logger:
     raccolti via Docker da Promtail, inviati a Loki e visualizzati su Grafana.
     La configurazione è idempotente rispetto al reload di Uvicorn.
     """
+    formatter = logging.Formatter(LOG_FORMAT)
+
+    # 1. Configurazione del Logger Root
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+
+    # Sostituisce o imposta l'handler standard su stdout per il root logger
+    if not root_logger.handlers:
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(formatter)
+        root_logger.addHandler(stream_handler)
+    else:
+        for handler in root_logger.handlers:
+            handler.setFormatter(formatter)
+
+    # 2. Logger gerarchico dell'applicazione (garagesync.*)
     app_logger = logging.getLogger("garagesync")
     app_logger.setLevel(logging.INFO)
-    app_logger.propagate = False
+    app_logger.propagate = True  # Propaga al root handler formattato con LOG_FORMAT
 
-    # Evita handler duplicati durante il reload di Uvicorn
-    if not app_logger.handlers:
-        stream_handler = logging.StreamHandler(sys.stdout)
-        stream_handler.setFormatter(logging.Formatter(LOG_FORMAT))
-        app_logger.addHandler(stream_handler)
+    # Rimuove handler duplicati se precedentemente associati direttamente ad app_logger
+    app_logger.handlers.clear()
 
-    # Configura il logger SQLAlchemy per evitare verbosità non necessaria
-    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
-    sqlalchemy_logger.setLevel(logging.WARNING)
-    sqlalchemy_logger.handlers.clear()
-    sqlalchemy_logger.propagate = True
+    # 3. Silenziazione / Allineamento librerie terze parti per evitare log privi di formato su Loki
+    for lib in ("httpx", "httpcore", "urllib3", "sqlalchemy.engine", "googleapiclient"):
+        lib_logger = logging.getLogger(lib)
+        lib_logger.setLevel(logging.WARNING)
+        lib_logger.handlers.clear()
+        lib_logger.propagate = True
+
+    # 4. Configurazione formattazione log di Uvicorn (uvicorn, uvicorn.access, uvicorn.error)
+    for uvicorn_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        u_logger = logging.getLogger(uvicorn_name)
+        u_logger.handlers.clear()
+        u_logger.propagate = True
 
     return app_logger

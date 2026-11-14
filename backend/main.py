@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from app.api.endpoints.auth import router as auth_router
 from app.api.endpoints.bookings import router as bookings_router
 from app.api.endpoints.groups import router as groups_router
+from app.api.endpoints.telemetry import router as telemetry_router
 from app.api.endpoints.users import router as users_router
 from app.api.endpoints.vehicles import router as vehicles_router
 from app.core.logging_config import setup_logging
@@ -94,6 +95,8 @@ app.include_router(groups_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 # Il router veicoli applica le regole personali e di gruppo tramite dependency JWT.
 app.include_router(vehicles_router, prefix="/api/v1")
+# Il router telemetria riceve le coordinate GPS e gestisce gli stream SSE.
+app.include_router(telemetry_router, prefix="/api/v1")
 
 # Redirect automatico dalla radice (/) alla documentazione interattiva.
 @app.get("/", include_in_schema=False)

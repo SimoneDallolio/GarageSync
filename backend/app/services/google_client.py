@@ -1,4 +1,4 @@
-"""Client unificato e coordinato per l'integrazione di Google APIs (Calendar & Gmail) via OAuth 2.0."""
+"""Client unificato e coordinato per l'integrazione di Google Calendar via OAuth 2.0."""
 
 import json
 import logging
@@ -115,7 +115,7 @@ def build_credentials_and_refresh(tokens_json: str | None,required_scopes: list[
 
 
 def get_google_service(service_name: str, version: str, tokens_json: str | None, required_scopes: list[str] | None = None) -> tuple[Any, str | None]:
-    """Crea un client Resource per qualsiasi Google API (calendar v3, gmail v1, ecc.)."""
+    """Crea un client Resource per Google Calendar API."""
     if not tokens_json or not GOOGLE_PACKAGES_AVAILABLE or build is None:
         return None, None
 

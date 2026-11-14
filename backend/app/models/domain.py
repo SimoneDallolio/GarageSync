@@ -97,6 +97,10 @@ class Vehicle(Base):
     location_name = Column(String(255), nullable=True)
     location_updated_at = Column(DateTime, nullable=True)
 
+    # Dispositivo GPS / Telemetria
+    device_uid = Column(String(100), unique=True, index=True, nullable=True)
+    device_api_key = Column(String(100), nullable=True)
+
     owner = relationship("User", back_populates="personal_vehicles")
     group = relationship("Group", back_populates="vehicles")
     bookings = relationship("Booking", back_populates="vehicle", cascade="all, delete-orphan")

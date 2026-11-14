@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -53,6 +55,8 @@ def build_vehicle_out(vehicle: Vehicle, active_booking: Booking | None, current_
         longitude=vehicle.longitude,
         location_name=vehicle.location_name,
         location_updated_at=vehicle.location_updated_at,
+        device_uid=vehicle.device_uid,
+        device_api_key=vehicle.device_api_key,
         is_available=is_available,
         current_booking=current_booking_info,
         booked_by_me=booked_by_me,
@@ -134,6 +138,10 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
                 detail="Non hai il permesso di aggiungere veicoli in questo gruppo.",
             )
 
+    # Gestione device_uid e device_api_key
+    device_uid = payload.device_uid.strip() if payload.device_uid and payload.device_uid.strip() else None
+    device_api_key = secrets.token_urlsafe(24) if device_uid else None
+
     vehicle = Vehicle(
         brand=payload.brand,
         model=payload.model,
@@ -154,6 +162,8 @@ def create_vehicle(payload: VehicleCreate, db: Session = Depends(get_db), curren
             if payload.latitude is not None and payload.longitude is not None
             else None
         ),
+        device_uid=device_uid,
+        device_api_key=device_api_key,
     )
 
     db.add(vehicle)
@@ -265,6 +275,18 @@ def update_vehicle(
         if field == "vehicle_type" and hasattr(value, "value"):
             value = value.value
         setattr(vehicle, field, value)
+
+    # Gestione device_uid e device_api_key
+    if "device_uid" in updates:
+        raw_uid = updates["device_uid"]
+        clean_uid = raw_uid.strip() if raw_uid and raw_uid.strip() else None
+        vehicle.device_uid = clean_uid
+        if clean_uid:
+            if not vehicle.device_api_key:
+                vehicle.device_api_key = secrets.token_urlsafe(24)
+        else:
+            vehicle.device_api_key = None
+
     if {"latitude", "longitude", "location_name"}.intersection(updates):
         vehicle.location_updated_at = utc_now()
     db.commit()

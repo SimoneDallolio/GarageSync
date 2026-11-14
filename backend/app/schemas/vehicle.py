@@ -40,6 +40,7 @@ class VehicleCreate(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90) #controlla cooordinnate geografiche valide
     longitude: float | None = Field(default=None, ge=-180, le=180)
     location_name: str | None = Field(default=None, max_length=255)
+    device_uid: str | None = Field(default=None, max_length=100)
 
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate) # Normalizza la targa
 
@@ -61,6 +62,7 @@ class VehicleUpdate(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     location_name: str | None = Field(default=None, max_length=255)
+    device_uid: str | None = Field(default=None, max_length=100)
 
     _normalize_license_plate = field_validator("license_plate")(normalize_license_plate)
 
@@ -96,6 +98,8 @@ class VehicleOut(BaseModel):
     longitude: float | None = None
     location_name: str | None = None
     location_updated_at: datetime | None = None
+    device_uid: str | None = None
+    device_api_key: str | None = None
     
     #Stato di disponibilità del veicolo
     is_available: bool = True

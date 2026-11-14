@@ -1,9 +1,12 @@
-"""Servizio centralizzato per la composizione e l'invio di email tramite SMTP standard in copia nascosta (BCC)."""
+"""Servizio centralizzato per la composizione e l'invio di email transazionali via Brevo HTTP API (con fallback SMTP)."""
 
 import html
+import json
 import logging
 import smtplib
 import ssl
+import urllib.error
+import urllib.request
 from datetime import datetime
 from email.message import EmailMessage
 
@@ -11,33 +14,26 @@ from app.core.config import settings
 
 logger = logging.getLogger("garagesync.email")
 
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+
 
 def _format_datetime(dt: datetime) -> str:
     """Formatta la data e l'ora in una stringa leggibile in italiano."""
     return dt.strftime("%d/%m/%Y alle %H:%M")
 
 
-def build_booking_notification_message_bcc(
+def build_booking_notification_content(
     vehicle_name: str,
     license_plate: str,
     user_name: str,
     start_time: datetime,
     end_time: datetime,
     notes: str | None = None,
-) -> EmailMessage:
-    """Costruisce un EmailMessage multipart (Plain Text + HTML) inviato con destinatario To mittente."""
+) -> tuple[str, str, str]:
+    """Costruisce Subject, Plain Text e HTML per la notifica di nuova prenotazione."""
     start_str = _format_datetime(start_time)
     end_str = _format_datetime(end_time)
     subject = f"[GarageSync] Nuova Prenotazione: {vehicle_name} ({start_str})"
-
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    from_name = settings.EMAILS_FROM_NAME or "GarageSync Notifications"
-    from_header = f"{from_name} <{settings.EMAILS_FROM_EMAIL}>"
-    msg["From"] = from_header
-    # Impostando To al mittente, gli effettivi destinatari (BCC) non vedono gli altri indirizzi
-    # ed eventuali risposte o report di bounce non vengono inoltrati agli utenti
-    msg["To"] = from_header
 
     notes_text = f"• Note: {notes}" if notes else "• Note: Nessuna nota inserita"
     plain_text = f"""Ciao,
@@ -99,9 +95,123 @@ GarageSync - Gestione condivisa veicoli
 </body>
 </html>"""
 
+    return subject, plain_text, html_content
+
+
+def send_email_brevo_api(
+    recipients: list[str],
+    subject: str,
+    html_content: str,
+) -> bool:
+    """Invia un'email a uno o più destinatari tramite le API HTTP di Brevo (POST https://api.brevo.com/v3/smtp/email)."""
+    if not settings.BREVO_API_KEY:
+        logger.warning("BREVO_API_KEY non configurata nel file .env: invio via Brevo saltato.")
+        return False
+
+    sender_email = settings.EMAILS_FROM_EMAIL or settings.SMTP_USER
+    if not sender_email:
+        logger.warning("Nessun indirizzo mittente configurato (EMAILS_FROM_EMAIL o SMTP_USER).")
+        return False
+
+    sender_name = settings.EMAILS_FROM_NAME or "GarageSync Notifications"
+
+    payload = {
+        "sender": {
+            "name": sender_name,
+            "email": sender_email,
+        },
+        "to": [{"email": r} for r in recipients],
+        "subject": subject,
+        "htmlContent": html_content,
+    }
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        BREVO_API_URL,
+        data=data,
+        headers={
+            "api-key": settings.BREVO_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            status_code = response.getcode()
+            response_body = response.read().decode("utf-8").strip()
+            logger.info(
+                "Email inviata con successo tramite Brevo API (HTTP %s): %s",
+                status_code,
+                response_body,
+            )
+            return True
+    except urllib.error.HTTPError as exc:
+        err_msg = (exc.read().decode("utf-8") if exc.fp else str(exc)).strip()
+        logger.error(
+            "Errore invio email Brevo API (HTTP %s): %s",
+            exc.code,
+            err_msg,
+        )
+        return False
+    except Exception as exc:
+        logger.error("Errore di connessione a Brevo API: %s", exc)
+        return False
+
+
+def _send_email_smtp_fallback(
+    recipients: list[str],
+    subject: str,
+    plain_text: str,
+    html_content: str,
+    vehicle_name: str,
+) -> int:
+    """Invio tramite SMTP di fallback se Brevo API non è configurata o fallisce."""
+    if not settings.SMTP_HOST:
+        logger.warning("Né Brevo API né SMTP_HOST sono configurati: notifica saltata.")
+        return 0
+
+    sender_email = settings.EMAILS_FROM_EMAIL or settings.SMTP_USER
+    sender_name = settings.EMAILS_FROM_NAME or "GarageSync Notifications"
+    from_header = f"{sender_name} <{sender_email}>"
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = from_header
+    msg["To"] = from_header
     msg.set_content(plain_text)
     msg.add_alternative(html_content, subtype="html")
-    return msg
+
+    try:
+        context = ssl.create_default_context()
+        if settings.SMTP_SSL:
+            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, context=context, timeout=15)
+        else:
+            server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
+            server.ehlo()
+            if settings.SMTP_TLS:
+                server.starttls(context=context)
+                server.ehlo()
+
+        if settings.SMTP_USER and settings.SMTP_PASSWORD:
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+
+        server.sendmail(sender_email, recipients, msg.as_string())
+        server.quit()
+        logger.info(
+            "Notifica inviata con successo tramite fallback SMTP in BCC a %d destinatari.",
+            len(recipients),
+        )
+        return len(recipients)
+    except Exception as smtp_err:
+        logger.error(
+            "Errore durante l'invio SMTP per '%s' verso %s: %s",
+            vehicle_name,
+            recipients,
+            smtp_err,
+        )
+        return 0
 
 
 def send_booking_notification_email_smtp(
@@ -113,75 +223,41 @@ def send_booking_notification_email_smtp(
     end_time: datetime,
     notes: str | None = None,
 ) -> int:
-    """Invia la notifica di prenotazione ai membri in copia nascosta (BCC) tramite server SMTP.
+    """Invia la notifica di nuova prenotazione via Brevo HTTP API (con fallback su SMTP).
 
-    I destinatari vengono passati all'envelope SMTP (sendmail) mentre l'header To
-    rimane intestato al mittente per preservare la privacy e prevenire mail di errore a catena.
-    Restituisce il numero di destinatari per cui la trasmissione è riuscita.
+    I destinatari vengono validati e filtrati. In caso di errore o assenza di BREVO_API_KEY,
+    utilizza il fallback SMTP preservando la resilienza del servizio.
     """
-    # Rimuove email duplicate, vuote o sintatticamente non valide
     valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
     if not valid_recipients:
         logger.info("Nessun destinatario valido per la notifica della prenotazione di %s.", vehicle_name)
         return 0
 
-    if not settings.SMTP_HOST:
-        logger.warning(
-            "SMTP_HOST non configurato nel file .env: notifica email per %s saltata.",
-            vehicle_name,
+    subject, plain_text, html_content = build_booking_notification_content(
+        vehicle_name=vehicle_name,
+        license_plate=license_plate,
+        user_name=user_name,
+        start_time=start_time,
+        end_time=end_time,
+        notes=notes,
+    )
+
+    # 1. Tentativo con Brevo API (HTTP HTTPS 443)
+    if settings.BREVO_API_KEY:
+        success = send_email_brevo_api(
+            recipients=valid_recipients,
+            subject=subject,
+            html_content=html_content,
         )
-        return 0
+        if success:
+            return len(valid_recipients)
+        logger.info("Invio con Brevo API non riuscito: tentativo con server SMTP di fallback...")
 
-    host = settings.SMTP_HOST
-    port = settings.SMTP_PORT
-    user = settings.SMTP_USER
-    password = settings.SMTP_PASSWORD
-    use_tls = settings.SMTP_TLS
-    use_ssl = settings.SMTP_SSL
-    from_email = settings.EMAILS_FROM_EMAIL
-
-    try:
-        msg = build_booking_notification_message_bcc(
-            vehicle_name=vehicle_name,
-            license_plate=license_plate,
-            user_name=user_name,
-            start_time=start_time,
-            end_time=end_time,
-            notes=notes,
-        )
-
-        context = ssl.create_default_context()
-
-        if use_ssl:
-            server = smtplib.SMTP_SSL(host, port, context=context, timeout=15)
-        else:
-            server = smtplib.SMTP(host, port, timeout=15)
-            server.ehlo()
-            if use_tls:
-                server.starttls(context=context)
-                server.ehlo()
-
-        if user and password:
-            server.login(user, password)
-
-        # L'invio con server.send_message(..., to_addrs=valid_recipients)
-        # o server.sendmail(from_email, valid_recipients, msg.as_string())
-        # recapita ai valid_recipients in BCC senza esporli negli header MIME
-        server.sendmail(from_email, valid_recipients, msg.as_string())
-        server.quit()
-
-        logger.info(
-            "Notifica prenotazione inviata con successo via SMTP in BCC a %d destinatari per il veicolo %s.",
-            len(valid_recipients),
-            vehicle_name,
-        )
-        return len(valid_recipients)
-
-    except Exception as smtp_err:
-        logger.error(
-            "Errore durante l'invio SMTP in BCC per '%s' verso %s: %s",
-            vehicle_name,
-            valid_recipients,
-            str(smtp_err),
-        )
-        return 0
+    # 2. Fallback SMTP
+    return _send_email_smtp_fallback(
+        recipients=valid_recipients,
+        subject=subject,
+        plain_text=plain_text,
+        html_content=html_content,
+        vehicle_name=vehicle_name,
+    )

@@ -8,13 +8,13 @@ logger = logging.getLogger("garagesync.db")
 
 
 def init_db() -> None:
-    """Crea tutte le tabelle mancanti in modalità di sicurezza (le migrazioni sono gestite da Alembic)."""
+    """Crea le tabelle di base se assenti. Le modifiche allo schema e le migrazioni sono gestite da Alembic."""
     logger.info("Inizializzazione delle tabelle del database in corso...")
     Base.metadata.create_all(bind=engine)
-    logger.info("Tabelle del database inizializzate con successo.")
+    logger.info("Tabelle del database verificate/inizializzate con successo.")
 
 
-#inizializzare o verificare il DB da CLI senza avviare il server FastAPI
+# Inizializzare o verificare il DB da CLI senza avviare il server FastAPI
 if __name__ == "__main__":
     import sys
     logging.basicConfig(level=logging.INFO, stream=sys.stdout)
