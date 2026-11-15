@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { authApi, usersApi } from "../services/api";
 
 const inputStyle =
-  "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
+  "mt-1.5 h-11 min-h-[40px] w-full rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
 function GoogleIcon() {
   return (
@@ -175,63 +175,91 @@ export default function Profile() {
   const isCalConnected = Boolean(user?.is_calendar_connected ?? isCalendarConnected);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="w-full max-w-3xl space-y-6">
       <header>
-        <h1 className="text-2xl font-bold text-garage-primary">Profilo</h1>
-        <p className="mt-1 text-sm text-slate-500">Gestisci i dati del tuo account e le preferenze di notifica.</p>
+        <h1 className="text-[26px] lg:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#0D0D0D]">Profilo</h1>
+        <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">Gestisci le impostazioni del tuo account, le notifiche e la sicurezza.</p>
       </header>
 
       {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
           {error}
         </p>
       )}
       {message && (
-        <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-garage-accent">
+        <p className="rounded-[10px] border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-garage-accent">
           {message}
         </p>
       )}
 
-      <form className="space-y-6" onSubmit={saveProfile}>
-        {/* 1. Dati Personali */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <label className="block text-sm font-semibold text-slate-700">
-            Nome completo
-            <input
-              className={inputStyle}
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              required
-            />
-          </label>
-          <label className="mt-4 block text-sm font-semibold text-slate-700">
-            Email
-            <input
-              className={`${inputStyle} bg-slate-50 text-slate-500`}
-              value={user?.email || ""}
-              readOnly
-            />
-          </label>
-        </section>
+      {/* 1. SEZIONE DATI ACCOUNT */}
+      <section>
+        <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#5F666D]">
+          Dati Account
+        </h2>
+        <form onSubmit={saveProfile} className="overflow-hidden rounded-[20px] border border-[#E2E5E7] bg-white shadow-xs">
+          <div className="p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-semibold text-slate-700">
+                Nome completo
+                <input
+                  className={inputStyle}
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="block text-sm font-semibold text-slate-700">
+                Email
+                <input
+                  className={`${inputStyle} bg-slate-50 text-slate-500`}
+                  value={user?.email || ""}
+                  readOnly
+                />
+              </label>
+            </div>
+          </div>
 
-        {/* 2. Preferenze Notifiche Email (SMTP) */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
+          <div className="flex items-center justify-end border-t border-[#E2E5E7] bg-slate-50/50 px-6 py-3.5">
+            <button
+              disabled={saving}
+              type="submit"
+              className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-5 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-60"
+            >
+              {saving ? "Salvataggio…" : "Salva Modifiche"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 2. SEZIONE AUTORIZZAZIONI & INTEGRAZIONI */}
+      <section>
+        <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#5F666D]">
+          Autorizzazioni & Integrazioni
+        </h2>
+        <div className="overflow-hidden rounded-[20px] border border-[#E2E5E7] bg-white shadow-xs divide-y divide-[#E2E5E7]">
+          {/* Riga 1: Notifiche Email di Gruppo */}
+          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1 pr-4">
               <div className="flex items-center gap-2">
                 <svg className="h-5 w-5 text-garage-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
-                <h2 className="text-sm font-bold text-garage-primary">
+                <h3 className="text-[15px] font-semibold text-garage-primary">
                   Notifiche Email di Gruppo
-                </h2>
+                </h3>
+                <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  emailNotifications ? "bg-[#E9F5F0] text-[#286B52]" : "bg-slate-100 text-slate-500"
+                }`}>
+                  {updatingNotifications ? "Salvataggio…" : emailNotifications ? "Attive" : "Disattivate"}
+                </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] text-[#5F666D] leading-relaxed">
                 Ricevi un'email automatica ogni volta che un membro del tuo gruppo prenota un veicolo.
               </p>
             </div>
 
-            <label className="relative inline-flex cursor-pointer items-center">
+            <label className="relative inline-flex cursor-pointer items-center shrink-0">
               <input
                 type="checkbox"
                 className="peer sr-only"
@@ -242,119 +270,140 @@ export default function Profile() {
               <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-slate-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-garage-accent peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-disabled:opacity-50" />
             </label>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-            <span>Stato notifiche:</span>
-            <span className={emailNotifications ? "font-bold text-emerald-600" : "font-medium text-slate-400"}>
-              {updatingNotifications ? "Salvataggio…" : emailNotifications ? "Attive" : "Disattivate"}
-            </span>
+
+          {/* Riga 2: Google Calendar */}
+          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1 pr-4">
+              <div className="flex items-center gap-2">
+                <svg className="h-5 w-5 text-garage-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                  <rect x="3.5" y="5" width="17" height="15" rx="2" />
+                  <path strokeLinecap="round" d="M7.5 3v4M16.5 3v4M3.5 10h17" />
+                </svg>
+                <h3 className="text-[15px] font-semibold text-garage-primary">
+                  Google Calendar
+                </h3>
+                {isCalConnected ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#286B52]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-garage-emerald" />
+                    Collegato
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                    Non collegato
+                  </span>
+                )}
+              </div>
+              <p className="text-[13px] text-[#5F666D] leading-relaxed">
+                Sincronizza automaticamente i tuoi turni e le tue prenotazioni su Google Calendar.
+              </p>
+            </div>
+
+            <div className="shrink-0">
+              {isCalConnected ? (
+                <button
+                  type="button"
+                  disabled={disconnectingCalendar}
+                  onClick={handleDisconnectCalendar}
+                  className="inline-flex h-[38px] items-center justify-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                >
+                  {disconnectingCalendar ? "Disconnessione…" : "Scollega Calendar"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={connectingCalendar}
+                  onClick={handleConnectCalendar}
+                  className="inline-flex h-[38px] items-center justify-center gap-2 rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-60"
+                >
+                  <GoogleIcon />
+                  <span>{connectingCalendar ? "In corso…" : "Collega Calendar"}</span>
+                </button>
+              )}
+            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* 3. Cambio Password */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between text-left text-sm font-semibold text-garage-primary"
-            onClick={() => setShowPasswordFields((value) => !value)}
-          >
-            Cambia password <span>{showPasswordFields ? "−" : "+"}</span>
-          </button>
-          {showPasswordFields && (
-            <div className="mt-4 space-y-3">
-              <input
-                className={inputStyle}
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                placeholder="Nuova password"
-                minLength={8}
-              />
-              <input
-                className={inputStyle}
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="Conferma nuova password"
-                minLength={8}
-              />
-            </div>
-          )}
-        </section>
+      {/* 3. SEZIONE SICUREZZA & SESSIONE */}
+      <section>
+        <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#5F666D]">
+          Sicurezza & Sessione
+        </h2>
+        <div className="overflow-hidden rounded-[20px] border border-[#E2E5E7] bg-white shadow-xs divide-y divide-[#E2E5E7]">
+          {/* Riga 1: Accordion Cambia Password */}
+          <div className="p-6">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between text-left"
+              onClick={() => setShowPasswordFields((value) => !value)}
+            >
+              <div>
+                <h3 className="text-[15px] font-semibold text-garage-primary">
+                  Cambia Password
+                </h3>
+                <p className="mt-0.5 text-[13px] text-[#5F666D]">
+                  Aggiorna la password usata per accedere a GarageSync.
+                </p>
+              </div>
+              <span className="text-xl font-normal text-slate-400 pl-4">{showPasswordFields ? "−" : "+"}</span>
+            </button>
 
-        {/* 4. Card Google Calendar */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <svg className="h-5 w-5 text-garage-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                <rect x="3.5" y="5" width="17" height="15" rx="2" />
-                <path strokeLinecap="round" d="M7.5 3v4M16.5 3v4M3.5 10h17" />
-              </svg>
-              <h2 className="text-sm font-semibold text-garage-primary">
-                Google Calendar
-              </h2>
-            </div>
-            {isCalConnected ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-bold text-[#1F7A65]">
-                <span className="h-1.5 w-1.5 rounded-full bg-garage-emerald" />
-                Collegato
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                Non collegato
-              </span>
+            {showPasswordFields && (
+              <form onSubmit={saveProfile} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    className={inputStyle}
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="Nuova password"
+                    minLength={8}
+                    required
+                  />
+                  <input
+                    className={inputStyle}
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Conferma nuova password"
+                    minLength={8}
+                    required
+                  />
+                </div>
+                <div className="flex justify-end pt-1">
+                  <button
+                    disabled={saving}
+                    type="submit"
+                    className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-5 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-60"
+                  >
+                    {saving ? "Salvataggio…" : "Aggiorna Password"}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
 
-          {isCalConnected ? (
-            <div className="mt-3">
-              <p className="text-xs text-slate-600">
-                Sincronizzazione automatica delle prenotazioni dei veicoli attiva.
+          {/* Riga 2: Sessione Account */}
+          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-[15px] font-semibold text-slate-800">
+                Sessione Account
+              </h3>
+              <p className="mt-0.5 text-[13px] text-[#5F666D]">
+                Disconnetti il tuo account da questo dispositivo.
               </p>
-              <button
-                type="button"
-                disabled={disconnectingCalendar}
-                onClick={handleDisconnectCalendar}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
-              >
-                {disconnectingCalendar ? "Disconnessione…" : "Scollega Calendar"}
-              </button>
             </div>
-          ) : (
-            <div className="mt-3">
-              <p className="text-xs text-slate-500">
-                Collega Google Calendar per sincronizzare automaticamente i tuoi turni.
-              </p>
-              <button
-                type="button"
-                disabled={connectingCalendar}
-                onClick={handleConnectCalendar}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-garage-primary py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-garage-primaryHover disabled:opacity-60"
-              >
-                <GoogleIcon />
-                <span>{connectingCalendar ? "Collegamento in corso…" : "Collega Google Calendar"}</span>
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* 5. Salva Modifiche Profilo */}
-        <button
-          disabled={saving}
-          className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover disabled:opacity-60"
-        >
-          {saving ? "Salvataggio…" : "Salva Modifiche"}
-        </button>
-      </form>
-
-      {/* 6. Esci dall'account */}
-      <button
-        type="button"
-        onClick={logout}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"
-      >
-        Esci dall'account
-      </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="shrink-0 inline-flex h-[38px] items-center justify-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 transition hover:bg-red-100"
+            >
+              Esci dall'account
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

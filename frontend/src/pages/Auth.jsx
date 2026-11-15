@@ -78,9 +78,9 @@ export default function Auth({ onAuthenticated }) {
   };
 
   return (
-  <main className="grid min-h-screen place-items-center bg-garage-background p-4 sm:p-6">
+  <main className="grid min-h-screen place-items-center bg-[#F2F2F2] p-4 sm:p-6">
     {/* Contenitore principale della Card: usa un layout a griglia con altezza minima fissa (620px) per evitare ridimensionamenti */}
-    <section className="grid min-h-[620px] w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-auth sm:max-w-lg md:max-w-4xl md:grid-cols-[0.9fr_1.1fr]">
+    <section className="grid min-h-[620px] w-full max-w-md overflow-hidden rounded-[20px] border border-[#E2E5E7] bg-white shadow-auth sm:max-w-lg md:max-w-4xl md:grid-cols-[0.9fr_1.1fr]">
       
       {/* Colonna Sinistra (Sidebar): sfumatura di sfondo scura che ospita l'immagine del logo centrata */}
       <aside className="flex h-48 items-center justify-center bg-garage-primary p-6 md:h-auto md:min-h-full md:p-8">

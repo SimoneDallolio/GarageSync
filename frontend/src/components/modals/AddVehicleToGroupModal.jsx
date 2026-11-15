@@ -1,7 +1,7 @@
 import Modal from "../Modal";
 
 const inputStyle =
-  "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
+  "h-11 min-h-[40px] w-full rounded-[10px] border border-slate-200 px-3.5 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
 /**
  * Modale dedicato per l'aggiunta di un veicolo al gruppo
@@ -113,7 +113,7 @@ export default function AddVehicleToGroupModal({
         <button
           type="submit"
           disabled={isSaving}
-          className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-xs transition hover:bg-garage-accent disabled:opacity-60"
+          className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-garage-primary text-sm font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-60"
         >
           {isSaving
             ? "Salvataggio…"

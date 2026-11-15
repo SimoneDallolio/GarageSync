@@ -10,8 +10,8 @@
   place-items: center;
   border: 3px solid #ffffff;
   border-radius: 9999px;
-  background: #0E3443;
-  box-shadow: 0 2px 8px rgb(14 52 67 / 35%);
+  background: #194456;
+  box-shadow: 0 2px 8px rgb(25 68 86 / 35%);
   color: #ffffff;
   font-size: 20px;
   font-weight: 700;
@@ -19,7 +19,7 @@
 
 @layer base {
   body {
-    @apply m-0 bg-garage-background font-sans text-slate-800 antialiased;
+    @apply m-0 bg-[#F2F2F2] font-sans text-[#0D0D0D] antialiased;
   }
 
   button,
@@ -28,16 +28,16 @@
   }
 }
 
-/* FullCalendar Modern Theme Customization */
+/* FullCalendar: Integrazione e personalizzazione visuale */
 .fc {
   font-family: inherit;
-  --fc-border-color: #e2e8f0;
+  --fc-border-color: #E2E5E7;
   --fc-page-bg-color: #ffffff;
-  --fc-neutral-bg-color: #f8fafc;
-  --fc-today-bg-color: #e6f2f5;
-  --fc-now-indicator-color: #247ba0;
+  --fc-neutral-bg-color: #F8F9FA;
+  --fc-today-bg-color: #E8F2F8;
+  --fc-now-indicator-color: #2474A6;
   --fc-event-border-color: transparent;
-  --fc-highlight-color: rgba(36, 123, 160, 0.08);
+  --fc-highlight-color: rgba(36, 116, 166, 0.08);
 }
 
 .fc .fc-toolbar {
@@ -48,13 +48,13 @@
 .fc .fc-toolbar-title {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #0e3443;
+  color: #0D0D0D;
 }
 
 .fc .fc-button-primary {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-  color: #334155;
+  background-color: #F8F9FA;
+  border-color: #E2E5E7;
+  color: #5F666D;
   font-weight: 600;
   font-size: 0.8125rem;
   border-radius: 0.75rem;
@@ -65,35 +65,35 @@
 }
 
 .fc .fc-button-primary:hover {
-  background-color: #0e3443;
-  border-color: #0e3443;
+  background-color: #133544;
+  border-color: #133544;
   color: #ffffff;
 }
 
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
-  background-color: #0e3443;
-  border-color: #0e3443;
+  background-color: #194456;
+  border-color: #194456;
   color: #ffffff;
 }
 
 .fc .fc-button-primary:focus {
-  box-shadow: 0 0 0 2px rgba(36, 123, 160, 0.2);
+  box-shadow: 0 0 0 2px rgba(36, 116, 166, 0.2);
 }
 
 .fc .fc-col-header-cell {
-  background-color: #f8fafc;
+  background-color: #F8F9FA;
   padding: 8px 0;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #475569;
+  color: #5F666D;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .fc-theme-standard td, 
 .fc-theme-standard th {
-  border-color: #f1f5f9;
+  border-color: #E2E5E7;
 }
 
 .fc .fc-timegrid-slot {
@@ -103,54 +103,131 @@
 .fc .fc-timegrid-slot-label-cushion {
   font-size: 0.725rem;
   font-weight: 600;
-  color: #64748b;
+  color: #5F666D;
 }
 
 .fc .fc-daygrid-day-number {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #475569;
+  color: #5F666D;
   padding: 4px 8px;
 }
 
+/* Eventi del calendario */
 .fc-event {
   border-radius: 0.5rem !important;
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   border: none !important;
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: filter 150ms ease, opacity 150ms ease;
 }
 
 .fc-event:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.15);
+  filter: brightness(0.94);
 }
 
 .fc-list-event:hover td {
-  background-color: #f8fafc !important;
+  background-color: #F8F9FA !important;
 }
 
 .fc-list-day-cushion {
-  background-color: #f1f5f9 !important;
+  background-color: #E8F2F8 !important;
   font-weight: 700 !important;
-  color: #0e3443 !important;
+  color: #194456 !important;
   font-size: 0.85rem !important;
 }
 
-.fc-daygrid-event {
+.fc-daygrid-event,
+.fc-daygrid-event:hover,
+.fc-daygrid-dot-event {
   background: transparent !important;
   border: none !important;
   margin: 1.5px 2px !important;
   padding: 0 !important;
 }
 
-.fc-daygrid-event:hover {
-  background: transparent !important;
+/* Mobile: altezza comoda e naturale scorrimento */
+.fc-daygrid-day-frame {
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
 }
 
-.fc-daygrid-dot-event {
-  background: transparent !important;
+@media (min-width: 640px) {
+  .fc-daygrid-day-frame {
+    min-height: 68px;
+  }
+}
+
+/* Desktop (>= 1024px): FullCalendar adatta al 100% l'altezza della card senza barre di scorrimento */
+@media (min-width: 1024px) {
+  .fc-theme-garagesync,
+  .fc-theme-garagesync .fc {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+  }
+
+  .fc .fc-toolbar {
+    flex-shrink: 0 !important;
+  }
+
+  .fc .fc-view-harness,
+  .fc .fc-view-harness-active {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+
+  .fc .fc-daygrid {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .fc .fc-scrollgrid {
+    height: 100% !important;
+    border-collapse: separate !important;
+  }
+
+  .fc .fc-scrollgrid-section-body,
+  .fc .fc-scrollgrid-section-body > td {
+    height: 100% !important;
+  }
+
+  .fc .fc-scroller-harness,
+  .fc .fc-scroller {
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .fc .fc-daygrid-body,
+  .fc .fc-daygrid-body table,
+  .fc .fc-scrollgrid-sync-table {
+    width: 100% !important;
+    height: 100% !important;
+    table-layout: fixed !important;
+  }
+
+  .fc-theme-garagesync .fc-daygrid-body tr {
+    height: 16.666% !important;
+  }
+
+  .fc-daygrid-day-frame {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  .fc-daygrid-day-events,
+  .fc-daygrid-event-harness {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
 }
 
 /* Scrollbar sottile ed elegante per modali e contenitori scrollabili */

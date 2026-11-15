@@ -70,26 +70,26 @@ export default function VehicleCard({
   }, [vehicle.id, vehicle.location_name]);
 
   return (
-    <article className="space-y-4 overflow-hidden rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md">
+    <article className="space-y-4 overflow-hidden rounded-[20px] border border-slate-200 bg-white p-6 shadow-xs transition hover:shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-garage-accent">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-slate-100 text-garage-accent">
             <VehicleTypeIcon type={vehicle.vehicle_type} className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-garage-primary">
+            <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
               {vehicle.brand} {vehicle.model}
             </h2>
-            <p className="font-mono text-sm font-semibold tracking-wide text-slate-600">
+            <p className="font-mono text-xs font-semibold tracking-wide text-slate-500">
               {vehicle.license_plate}
             </p>
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <span className="rounded-full bg-[#E6F2F8] px-2.5 py-1 text-xs font-bold text-garage-accent">
+          <span className="rounded-full bg-[#E8F2F8] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-garage-accent">
             {group ? group.name : "Personale"}
           </span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
             {VEHICLE_TYPE_CONFIG[vehicle.vehicle_type]?.label || "Auto"}
           </span>
         </div>
@@ -104,34 +104,34 @@ export default function VehicleCard({
 
       <div className="flex flex-wrap items-center gap-2">
         {vehicle.is_available ? (
-          <span className="rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-semibold text-[#1F7A65]">
+          <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
             Disponibile
           </span>
         ) : vehicle.booked_by_me ? (
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-amber-700">
             Prenotato da te
           </span>
         ) : (
-          <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
+          <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-rose-800">
             Occupato {vehicle.current_booking?.user_name ? `(da ${vehicle.current_booking.user_name})` : ""}
           </span>
         )}
 
         {telemetry.isLive && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-bold text-[#1F7A65] animate-pulse">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52] animate-pulse">
             <span className="h-2 w-2 rounded-full bg-garage-emerald"></span>
             Live GPS
           </span>
         )}
 
         {telemetry.locationUpdatedAt && (
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
             {telemetry.isLive ? "Aggiornato adesso" : `Posizione: ${new Date(telemetry.locationUpdatedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`}
           </span>
         )}
       </div>
 
-      <div className="rounded-xl bg-slate-50 p-3.5">
+      <div className="rounded-[12px] border border-slate-100 bg-slate-50/80 p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-garage-primary">
             Dettagli e specifiche
@@ -182,10 +182,10 @@ export default function VehicleCard({
         </div>
       </div>
 
-      <div className="mt-4 flex w-full flex-col gap-2 2xl:flex-row">
+      <div className="mt-4 flex w-full flex-col gap-2 sm:flex-row">
         {canEdit && (
           <button
-            className="flex-1 justify-center rounded-xl border border-garage-accent px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50 2xl:w-auto"
+            className="inline-flex h-[38px] flex-1 items-center justify-center rounded-full border border-garage-accent px-4 text-[13px] font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50"
             onClick={() => onOpenLocation(vehicle)}
             type="button"
           >
@@ -193,10 +193,10 @@ export default function VehicleCard({
           </button>
         )}
         {(canEdit || canDelete) && (
-          <div className="flex w-full gap-2 2xl:w-auto">
+          <div className="flex w-full gap-2 sm:w-auto">
             {canEdit && (
               <button
-                className="w-full justify-center rounded-xl border border-slate-200 px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex h-[38px] w-full items-center justify-center rounded-full border border-slate-200 px-4 text-[13px] font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50 sm:w-auto"
                 onClick={() => onOpenEdit(vehicle)}
                 type="button"
               >
@@ -205,7 +205,7 @@ export default function VehicleCard({
             )}
             {canDelete && (
               <button
-                className="w-full justify-center rounded-xl border border-red-200 px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-red-600 transition hover:bg-red-50"
+                className="inline-flex h-[38px] w-full items-center justify-center rounded-full border border-red-200 px-4 text-[13px] font-medium whitespace-nowrap text-red-600 transition hover:bg-red-50 sm:w-auto"
                 onClick={() => onOpenDelete(vehicle)}
                 type="button"
               >

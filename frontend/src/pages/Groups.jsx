@@ -111,8 +111,8 @@ export default function Groups({ selectedGroupId }) {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-garage-primary">Gruppi</h1>
-          <p className="mt-1 text-sm text-slate-500">Persone e veicoli condivisi.</p>
+          <h1 className="text-[26px] lg:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#0D0D0D]">Gruppi</h1>
+          <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">Persone e veicoli condivisi.</p>
         </div>
 
         <div className="flex gap-2">
@@ -120,7 +120,7 @@ export default function Groups({ selectedGroupId }) {
             <button
               type="button"
               onClick={() => setModal("create")}
-              className="rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-garage-accent"
+              className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover"
             >
               + Crea Gruppo
             </button>
@@ -128,7 +128,7 @@ export default function Groups({ selectedGroupId }) {
           <button
             type="button"
             onClick={() => setModal("join")}
-            className="rounded-xl border border-garage-accent bg-white px-4 py-3 text-sm font-bold text-garage-accent shadow-xs transition hover:bg-sky-50"
+            className="inline-flex h-[38px] items-center rounded-full border border-garage-accent bg-white px-4 text-[13px] font-medium text-garage-accent shadow-xs transition hover:bg-sky-50"
           >
             Unisciti con Codice
           </button>
@@ -155,26 +155,26 @@ export default function Groups({ selectedGroupId }) {
                   refs.current[group.id] = node;
                 }}
                 key={group.id}
-                className="scroll-mt-5 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+                className="w-full scroll-mt-5 space-y-6 rounded-[20px] border border-slate-200 bg-white p-6 lg:p-7 shadow-xs"
               >
                 {/* Header Gruppo */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <h2 className="text-xl font-bold text-garage-primary">{group.name}</h2>
+                      <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">{group.name}</h2>
                       {admin(group) && (
-                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-garage-accent">
+                        <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
                           Admin
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">
                       {group.members.length} membri • {assigned.length} veicoli associati
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/60">
+                    <div className="flex items-center gap-3 rounded-[10px] bg-slate-50 px-3 py-2 border border-slate-200/80">
                       <span className="text-xs text-slate-500">Codice invito:</span>
                       <span className="font-mono text-xs font-bold text-slate-800">{group.invite_code}</span>
                       <button
@@ -193,7 +193,7 @@ export default function Groups({ selectedGroupId }) {
                           setGroupToDelete(group);
                           setIsDeleteModalOpen(true);
                         }}
-                        className="rounded-xl border border-red-200 bg-red-50/60 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100/80"
+                        className="inline-flex h-[38px] items-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 shadow-xs transition hover:bg-red-100/80"
                         title="Elimina gruppo"
                       >
                         Elimina Gruppo
@@ -203,11 +203,11 @@ export default function Groups({ selectedGroupId }) {
                 </div>
 
                 {/* Griglia a 2 Colonne su Desktop/Tablet: Membri a Sinistra, Veicoli a Destra */}
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   {/* Colonna Membri */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-garage-primary">Membri ({group.members.length})</h3>
+                      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-garage-primary">Membri ({group.members.length})</h3>
                       {admin(group) && (
                         <button
                           type="button"
@@ -221,18 +221,20 @@ export default function Groups({ selectedGroupId }) {
                         </button>
                       )}
                     </div>
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/40">
+                    <div className="divide-y divide-slate-100 rounded-[12px] border border-slate-200 bg-slate-50/50">
                       {group.members.map((item) => (
-                        <div key={item.user_id} className="p-3">
+                        <div key={item.user_id} className="p-3.5">
                           <div className="flex justify-between gap-2">
                             <div>
                               <p className="text-sm font-semibold text-slate-700">{item.full_name}</p>
                               <p className="text-xs text-slate-500">{item.email}</p>
                             </div>
-                            <span className="text-xs font-bold text-garage-accent">{item.role}</span>
+                            <span className="rounded-full bg-[#E8F2F8] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-garage-accent self-start">
+                              {item.role}
+                            </span>
                           </div>
                           {admin(group) && item.user_id !== user?.id && (
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
                               {/* Selettore rapido del ruolo */}
                               <select
                                 value={item.role.toUpperCase()}
@@ -245,7 +247,7 @@ export default function Groups({ selectedGroupId }) {
                                     "Impossibile aggiornare il ruolo."
                                   )
                                 }
-                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-garage-accent focus:outline-none"
+                                className="h-8 rounded-[8px] border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-garage-accent focus:outline-none"
                               >
                                 <option value="ADMIN">ADMIN (Amministratore)</option>
                                 <option value="MEMBER">MEMBER (Membro Standard)</option>
@@ -273,7 +275,7 @@ export default function Groups({ selectedGroupId }) {
 
                   <div>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-garage-primary">Veicoli del gruppo</h3>
+                      <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-garage-primary">Veicoli del gruppo</h3>
                       {canAdd(group) && (
                         <button
                           type="button"
@@ -291,14 +293,14 @@ export default function Groups({ selectedGroupId }) {
                     </div>
 
                     {assigned.length ? (
-                      <div className="mt-2 space-y-2">
+                      <div className="mt-3 space-y-2">
                         {assigned.map((item) => (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2"
+                            className="flex items-center justify-between rounded-[12px] border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5"
                           >
-                            <div className="flex items-center gap-2.5">
-                              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-garage-accent shadow-xs">
+                            <div className="flex items-center gap-3">
+                              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] bg-white text-garage-accent shadow-xs border border-slate-100">
                                 <VehicleTypeIcon type={item.vehicle_type} className="h-4 w-4" />
                               </div>
                               <div>
@@ -317,16 +319,18 @@ export default function Groups({ selectedGroupId }) {
                                     "Impossibile rimuovere il veicolo dal gruppo."
                                   )
                                 }
-                                className="text-xs font-bold text-red-700"
+                                className="inline-flex h-8 items-center rounded-full border border-red-200 bg-red-50/60 px-3 text-xs font-medium text-red-700 transition hover:bg-red-100/80"
                               >
-                                Rimuovi dal gruppo
+                                Rimuovi
                               </button>
                             )}
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-2 text-sm text-slate-500">Nessun veicolo assegnato.</p>
+                      <p className="mt-3 rounded-[12px] border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                        Nessun veicolo assegnato.
+                      </p>
                     )}
                   </div>
                 </div>

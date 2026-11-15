@@ -286,12 +286,12 @@ export default function Vehicles() {
     <div className="space-y-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-garage-primary">Veicoli</h1>
-          <p className="mt-1 text-sm text-slate-500">Posizione, dettagli e disponibilità.</p>
+          <h1 className="text-[26px] lg:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#0D0D0D]">Veicoli</h1>
+          <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">Posizione, dettagli e disponibilità.</p>
         </div>
         {canAddVehicle && (
           <button
-            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover"
+            className="shrink-0 inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover"
             onClick={openCreate}
             type="button"
           >
@@ -307,19 +307,19 @@ export default function Vehicles() {
       {loading && <p className="text-sm text-slate-500">Caricamento veicoli…</p>}
 
       {!loading && vehicles.length === 0 && (
-        <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
+        <div className="rounded-[20px] border border-slate-200 bg-white p-6 text-center shadow-xs">
           <p className="font-semibold text-garage-primary">Nessun veicolo registrato</p>
-          <p className="mt-1 text-sm text-slate-500">Nessun veicolo disponibile nel garage.</p>
+          <p className="mt-1 text-[13.5px] text-[#5F666D]">Nessun veicolo disponibile nel garage.</p>
           {canAddVehicle && (
-            <button className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-sm font-bold text-white" onClick={openCreate} type="button">
+            <button className="mt-4 inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white transition hover:bg-garage-primaryHover" onClick={openCreate} type="button">
               Aggiungi Veicolo
             </button>
           )}
         </div>
       )}
 
-      {/* Griglia responsive dei veicoli: 1 colonna mobile/tablet stretto, 2 colonne laptop piccoli (lg:), 3 colonne desktop larghi (xl:) */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      {/* Griglia responsive dei veicoli: 1 colonna mobile/tablet, 2 colonne desktop (lg:) e 3 colonne max solo su schermi extra larghi (2xl:) */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:grid-cols-3">
         {vehicles.map((vehicle) => {
           const group = vehicle.group_id ? groupsById.get(vehicle.group_id) : null;
           const canEdit = canEditVehicle(vehicle);

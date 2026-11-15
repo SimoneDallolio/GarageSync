@@ -54,7 +54,7 @@ const navItems = [
 
 export default function DesktopSidebar({ activeTab, onChange }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#164659] bg-garage-primary shadow-xs md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#133544] bg-garage-primary shadow-xs md:flex">
       {/* Brand & Logo */}
       <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
         <img src="/logo.png" alt="GarageSync Logo" className="h-11 w-11 shrink-0 object-contain" />
@@ -65,7 +65,7 @@ export default function DesktopSidebar({ activeTab, onChange }) {
       </div>
 
       {/* Navigazione Principale */}
-      <nav className="flex-1 space-y-1.5 px-3 py-6">
+      <nav className="flex-1 space-y-1.5 px-4 py-6">
         {navItems.map(({ id, label, Icon }) => {
           const active = id === activeTab;
           return (
@@ -73,13 +73,13 @@ export default function DesktopSidebar({ activeTab, onChange }) {
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className={`flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+              className={`flex h-11 w-full items-center gap-3.5 rounded-[12px] px-4 text-sm font-semibold transition ${
                 active
-                  ? "bg-white/15 text-white shadow-xs"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  ? "bg-white/[0.18] text-white shadow-xs"
+                  : "text-[#DCE8EE] hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className={`transition ${active ? "text-garage-emerald" : "text-slate-400 group-hover:text-slate-200"}`}>
+              <span className={`transition ${active ? "text-garage-emerald" : "text-[#DCE8EE]/80 group-hover:text-white"}`}>
                 <Icon active={active} />
               </span>
               <span>{label}</span>

@@ -38,12 +38,12 @@ export default function Dashboard() {
     );
 
   return (
-    <div className="min-h-screen bg-garage-background">
+    <div className="min-h-screen bg-[#F2F2F2]">
       {/* Sidebar fissa visibile solo su schermi Tablet/Desktop (>= 768px) */}
       <DesktopSidebar activeTab={activeTab} onChange={setActiveTab} />
 
       {/* Header Mobile visibile solo su schermi piccoli (< 768px) */}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-[#164659] bg-garage-primary px-4 shadow-sm md:hidden">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-[#133544] bg-garage-primary px-4 shadow-sm md:hidden">
         <img src="/logo.png" alt="GarageSync Logo" className="h-11 w-11 shrink-0 object-contain" />
         <div>
           <span className="text-base font-black tracking-tight text-white">GarageSync</span>
@@ -52,8 +52,8 @@ export default function Dashboard() {
       </header>
 
       {/* Contenuto Principale con margine sinistro su schermi md: */}
-      <div className="pb-20 md:pb-10 md:pl-64">
-        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+      <div className={`pb-20 md:pb-0 md:pl-64 ${activeTab === "calendar" ? "lg:h-screen lg:overflow-hidden" : ""}`}>
+        <div className={`w-full p-4 sm:p-6 ${activeTab === "calendar" ? "lg:h-full lg:flex lg:flex-col lg:p-6" : ""}`}>
           {page}
         </div>
       </div>

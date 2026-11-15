@@ -68,7 +68,7 @@ export default function VehicleMap({
   longitude,
   locationName,
   licensePlate,
-  height = "h-48",
+  height = "h-52",
 }) {
   if (!hasCoordinates(latitude, longitude)) {
     return (

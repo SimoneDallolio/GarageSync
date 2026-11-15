@@ -58,12 +58,12 @@ export default function Modal({
 
       {/* Contenitore effettivo del Modale con layout flessibile a colonna */}
       <div
-        className={`relative z-50 flex max-h-[90vh] sm:max-h-[85vh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl`}
+        className={`relative z-50 flex max-h-[90vh] sm:max-h-[85vh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-[20px] bg-white shadow-2xl sm:rounded-[20px]`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header fisso */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
-          <h2 className="text-lg font-bold text-garage-primary">{title}</h2>
+          <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-garage-primary">{title}</h2>
           <button
             aria-label="Chiudi"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-xl font-bold text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
@@ -75,13 +75,13 @@ export default function Modal({
         </div>
 
         {/* Corpo con scorrimento interno dedicato */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
           {children}
         </div>
 
         {/* Footer fisso opzionale */}
         {footer && (
-          <div className="shrink-0 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5 sm:px-6">
+          <div className="shrink-0 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
             {footer}
           </div>
         )}

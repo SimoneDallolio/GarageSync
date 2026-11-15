@@ -69,6 +69,20 @@ export default function Calendar({ onNavigate }) {
   // Riferimento calendario
   const calendarRef = useRef(null);
 
+  // Rilevamento responsive del breakpoint desktop (>= 1024px)
+  const [isDesktop, setIsDesktop] = useState(
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : false
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const handleMediaChange = (e) => setIsDesktop(e.matches);
+
+    setIsDesktop(mediaQuery.matches);
+    mediaQuery.addEventListener("change", handleMediaChange);
+    return () => mediaQuery.removeEventListener("change", handleMediaChange);
+  }, []);
+
   // Filtro veicolo e storico
   const [filterVehicleId, setFilterVehicleId] = useState("all");
   const [showHistory, setShowHistory] = useState(false);
@@ -297,10 +311,10 @@ export default function Calendar({ onNavigate }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-h-screen lg:min-h-0 lg:h-full lg:overflow-hidden flex flex-col pb-24 lg:pb-0 gap-5">
       {/* Notifiche ed Errori */}
       {actionNotice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm">
+        <div className="shrink-0 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm">
           <div className="flex items-center gap-2">
             <svg className="h-5 w-5 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -322,7 +336,7 @@ export default function Calendar({ onNavigate }) {
       )}
 
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-sm">
+        <div className="shrink-0 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-sm">
           <div className="flex items-center gap-2">
             <svg className="h-5 w-5 text-red-600" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -344,10 +358,10 @@ export default function Calendar({ onNavigate }) {
       )}
 
       {/* Intestazione */}
-      <header className="flex items-start justify-between gap-4">
+      <header className="shrink-0 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-garage-primary">Calendario</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-[26px] lg:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#0D0D0D]">Calendario</h1>
+          <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">
             {isGlobalDriver
               ? "Consulta i tuoi turni assegnati come autista."
               : "Pianifica i turni e consulta le prenotazioni."}
@@ -358,7 +372,7 @@ export default function Calendar({ onNavigate }) {
             type="button"
             onClick={handleOpenCreateModal}
             disabled={vehicles.length === 0}
-            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent disabled:opacity-50"
+            className="shrink-0 inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-50"
           >
             + Nuova Prenotazione
           </button>
@@ -367,7 +381,7 @@ export default function Calendar({ onNavigate }) {
 
       {/* Banner Sincronizzazione Google Calendar */}
       {!isCalConnected && (
-        <div className="flex flex-col items-start justify-between gap-2.5 rounded-2xl border border-sky-100 bg-sky-50/70 px-4 py-2.5 text-xs text-slate-600 sm:flex-row sm:items-center">
+        <div className="shrink-0 flex flex-col items-start justify-between gap-2.5 rounded-2xl border border-sky-100 bg-sky-50/70 px-4 py-2.5 text-xs text-slate-600 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <svg
               className="h-4 w-4 shrink-0 text-garage-accent"
@@ -394,12 +408,12 @@ export default function Calendar({ onNavigate }) {
       )}
 
       {/* Barra Filtri Veicoli */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="shrink-0 flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-slate-500 mr-1">Filtra per veicolo:</span>
         <button
           type="button"
           onClick={() => setFilterVehicleId("all")}
-          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-xs ${
+          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition shadow-xs ${
             filterVehicleId === "all"
               ? "bg-garage-primary text-white"
               : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
@@ -415,7 +429,7 @@ export default function Calendar({ onNavigate }) {
               key={v.id}
               type="button"
               onClick={() => setFilterVehicleId(String(v.id))}
-              className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-xs ${
+              className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition shadow-xs ${
                 active
                   ? "bg-garage-primary text-white ring-2 ring-garage-primary ring-offset-1"
                   : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
@@ -433,15 +447,15 @@ export default function Calendar({ onNavigate }) {
       </div>
 
       {/* Vista Calendario Mensile & Agenda Turni */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Calendario Mensile Interattivo */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-2">
+      <div className="flex-none lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Calendario Mensile Interattivo (8/12) */}
+        <section className="h-auto lg:h-full flex flex-col rounded-[20px] border border-slate-200 bg-white p-4 sm:p-5 lg:p-6 shadow-xs lg:col-span-8 lg:overflow-hidden">
           {loading ? (
-            <div className="flex h-96 items-center justify-center">
+            <div className="flex h-72 lg:h-auto lg:flex-1 items-center justify-center">
               <span className="text-sm text-slate-400">Caricamento calendario…</span>
             </div>
           ) : (
-            <div className="fc-theme-garagesync">
+            <div className="fc-theme-garagesync flex-1 min-h-0 flex flex-col">
               <FullCalendar
                 ref={calendarRef}
                 plugins={[dayGridPlugin, interactionPlugin]}
@@ -453,8 +467,9 @@ export default function Calendar({ onNavigate }) {
                 selectable={!isGlobalDriver}
                 selectMirror={true}
                 select={handleDateSelect}
-                dayMaxEvents={4}
-                height="auto"
+                dayMaxEvents={3}
+                height={isDesktop ? "100%" : "auto"}
+                expandRows={true}
                 headerToolbar={{
                   left: "prev,next today",
                   center: "title",
@@ -469,14 +484,14 @@ export default function Calendar({ onNavigate }) {
           )}
         </section>
 
-        {/* Agenda Turni / Prossime Prenotazioni */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+        {/* Agenda Turni / Prossime Prenotazioni (4/12) */}
+        <section className="h-auto lg:h-full flex flex-col rounded-[20px] border border-slate-200 bg-white p-5 lg:p-6 shadow-xs lg:col-span-4 lg:overflow-hidden">
+          <div className="shrink-0 mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-base font-bold text-garage-primary">
+              <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
                 {isGlobalDriver ? "I Tuoi Turni" : "Prossimi Turni"}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">
                 {isGlobalDriver
                   ? "Turni assegnati al tuo profilo autista"
                   : "Prenotazioni confermate"}
@@ -485,7 +500,7 @@ export default function Calendar({ onNavigate }) {
             <button
               type="button"
               onClick={() => setShowHistory((prev) => !prev)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                 showHistory
                   ? "bg-slate-200 text-slate-800"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
@@ -495,6 +510,7 @@ export default function Calendar({ onNavigate }) {
             </button>
           </div>
 
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
           {(() => {
             const now = new Date();
             const displayedBookings = filteredBookings
@@ -609,6 +625,7 @@ export default function Calendar({ onNavigate }) {
               </div>
             );
           })()}
+          </div>
         </section>
       </div>
 

@@ -276,14 +276,14 @@ export default function BookingFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="inline-flex h-[38px] items-center rounded-full border border-slate-200 px-4 text-[13px] font-medium text-slate-600 transition hover:bg-slate-50"
           >
             Annulla
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-garage-primary px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-garage-accent disabled:opacity-50"
+            className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-5 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-50"
           >
             {submitting
               ? "Salvataggio…"

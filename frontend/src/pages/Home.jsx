@@ -8,10 +8,10 @@ import { useGroupPermissions } from "../hooks/useGroupPermissions";
 import { bookingsApi, groupsApi, vehiclesApi } from "../services/api";
 
 const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" };
-const fieldStyle = "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
+const fieldStyle = "h-11 min-h-[40px] w-full rounded-[10px] border border-slate-200 px-3.5 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
 function EmptyState({ title, description, children }) {
-  return <div className="rounded-2xl bg-white p-5 text-center shadow-sm"><p className="font-semibold text-garage-primary">{title}</p><p className="mt-1 text-sm text-slate-500">{description}</p>{children}</div>;
+  return <div className="rounded-[12px] border border-slate-200 bg-white p-6 text-center shadow-xs"><p className="font-semibold text-garage-primary">{title}</p><p className="mt-1 text-[13.5px] text-[#5F666D]">{description}</p>{children}</div>;
 }
 
 export default function Home({ onNavigate }) {
@@ -91,32 +91,32 @@ export default function Home({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Intestazione / Saluto Header */}
-      <header className="rounded-2xl border border-[#D8E6EC] bg-gradient-to-br from-white to-[#E6F2F5] p-5 shadow-xs sm:p-6">
+      <header className="rounded-[20px] border border-[#E2E5E7] bg-white p-6 lg:p-7 shadow-xs">
         <div>
-          <h1 className="text-xl font-bold text-garage-primary sm:text-2xl">
+          <h1 className="text-[26px] lg:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#0D0D0D]">
             Ciao, {user?.full_name?.split(" ")[0] || "Utente"}
           </h1>
-          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+          <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">
             Benvenuto nel tuo garage condiviso. Controlla i tuoi veicoli e turni.
           </p>
         </div>
       </header>
 
-      {/* Griglia Principale: 2 o 3 colonne su Desktop (>= 1024px) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Colonna Sinistra / Principale (2/3 su desktop): Gruppi e Veicoli */}
-        <div className="space-y-6 lg:col-span-2">
+      {/* Griglia Principale: a piena larghezza con colonna sinistra (8) e destra (4) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Colonna Sinistra / Principale (8/12 su desktop): Gruppi e Veicoli */}
+        <div className="space-y-6 lg:col-span-8">
           {/* Sezione Gruppi */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
+          <section className="rounded-[20px] border border-slate-200 bg-white p-6 lg:p-7 shadow-xs">
+            <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-garage-primary">I Miei Gruppi</h2>
-                <p className="text-xs text-slate-500">I gruppi a cui partecipi o che amministri</p>
+                <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">I Miei Gruppi</h2>
+                <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">I gruppi a cui partecipi o che amministri</p>
               </div>
               {groups.length > 0 && canCreateGroups && (
                 <button
                   onClick={() => setModal("createGroup")}
-                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-primaryHover"
+                  className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover"
                 >
                   + Crea gruppo
                 </button>
@@ -126,7 +126,7 @@ export default function Home({ onNavigate }) {
             {loading ? (
               <p className="text-xs text-slate-400">Caricamento gruppi…</p>
             ) : groups.length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {groups.map((group) => {
                   const ownMembership = group.members.find((member) => member.user_id === user?.id);
                   const isAdmin = ownMembership?.role?.toLowerCase() === "admin";
@@ -134,14 +134,14 @@ export default function Home({ onNavigate }) {
                     <article
                       key={group.id}
                       onClick={() => setSelectedGroup(group)}
-                      className="group cursor-pointer rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-slate-200 hover:bg-slate-50"
+                      className="group cursor-pointer rounded-[12px] border border-slate-200 bg-slate-50/60 p-5 transition hover:border-slate-300 hover:bg-slate-50"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
                             <p className="font-bold text-slate-800 group-hover:text-garage-primary">{group.name}</p>
                             {isAdmin && (
-                              <span className="rounded-full bg-[#E6F6F2] px-2 py-0.5 text-[10px] font-bold text-[#1F7A65]">
+                              <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
                                 Admin
                               </span>
                             )}
@@ -152,7 +152,7 @@ export default function Home({ onNavigate }) {
                         </div>
                         <span className="text-slate-400 transition group-hover:translate-x-0.5">›</span>
                       </div>
-                      <div className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 border border-slate-200/60">
+                      <div className="mt-3.5 flex items-center justify-between rounded-[10px] bg-white px-3.5 py-2.5 border border-slate-200/80">
                         <span className="font-mono text-[11px] text-slate-600">Codice: {group.invite_code}</span>
                         <button
                           type="button"
@@ -170,11 +170,11 @@ export default function Home({ onNavigate }) {
               <EmptyState title="Non fai ancora parte di un gruppo" description="Partecipa a un gruppo per condividere veicoli o usa un codice invito.">
                 <div className="mt-4 flex flex-wrap justify-center gap-3">
                   {canCreateGroups && (
-                    <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-garage-primaryHover">
+                    <button onClick={() => setModal("createGroup")} className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white transition hover:bg-garage-primaryHover">
                       Crea Gruppo
                     </button>
                   )}
-                  <button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-4 py-2.5 text-xs font-bold text-garage-accent transition hover:bg-garage-accent/5">
+                  <button onClick={() => setModal("joinGroup")} className="inline-flex h-[38px] items-center rounded-full border border-garage-accent px-4 text-[13px] font-medium text-garage-accent transition hover:bg-garage-accent/5">
                     Unisciti con Codice
                   </button>
                 </div>
@@ -183,16 +183,16 @@ export default function Home({ onNavigate }) {
           </section>
 
           {/* Sezione Veicoli */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
+          <section className="rounded-[20px] border border-slate-200 bg-white p-6 lg:p-7 shadow-xs">
+            <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-garage-primary">I Miei Veicoli</h2>
-                <p className="text-xs text-slate-500">I tuoi mezzi personali e dei gruppi</p>
+                <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">I Miei Veicoli</h2>
+                <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">I tuoi mezzi personali e dei gruppi</p>
               </div>
               {vehicles.length > 0 && (hasAdminGroups || canCreateGroups) && (
                 <button
                   onClick={() => setModal("vehicle")}
-                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-primaryHover"
+                  className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover"
                 >
                   + Aggiungi veicolo
                 </button>
@@ -202,12 +202,12 @@ export default function Home({ onNavigate }) {
             {loading ? (
               <p className="text-xs text-slate-400">Caricamento veicoli…</p>
             ) : vehicles.length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {vehicles.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-slate-200 hover:bg-slate-50">
+                  <article key={item.id} className="rounded-[12px] border border-slate-200 bg-slate-50/60 p-5 transition hover:border-slate-300 hover:bg-slate-50">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-garage-accent shadow-xs border border-slate-100">
+                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-white text-garage-accent shadow-xs border border-slate-100">
                           <VehicleTypeIcon type={item.vehicle_type} className="h-6 w-6" />
                         </div>
                         <div>
@@ -216,10 +216,10 @@ export default function Home({ onNavigate }) {
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className="rounded-full bg-[#E6F2F8] px-2 py-0.5 text-[10px] font-semibold text-garage-accent">
+                        <span className="rounded-full bg-[#E8F2F8] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-garage-accent">
                           {item.group_id ? "Gruppo" : "Personale"}
                         </span>
-                        <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                        <span className="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
                           {VEHICLE_TYPE_CONFIG[item.vehicle_type]?.label || "Auto"}
                         </span>
                       </div>
@@ -230,7 +230,7 @@ export default function Home({ onNavigate }) {
             ) : (
               <EmptyState title="Nessun veicolo registrato" description="Nessun veicolo disponibile nel garage.">
                 {(hasAdminGroups || canCreateGroups) && (
-                  <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-garage-primaryHover">
+                  <button onClick={() => setModal("vehicle")} className="mt-4 inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white transition hover:bg-garage-primaryHover">
                     Aggiungi Veicolo
                   </button>
                 )}
@@ -239,12 +239,15 @@ export default function Home({ onNavigate }) {
           </section>
         </div>
 
-        {/* Colonna Destra / Laterale (1/3 su desktop): Prossime Prenotazioni e Scorciatoie */}
-        <div className="space-y-6">
+        {/* Colonna Destra / Laterale (4/12 su desktop): Prossime Prenotazioni e Scorciatoie */}
+        <div className="flex flex-col lg:col-span-4">
           {/* Scheda Prossime Prenotazioni */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-garage-primary">Prossimi Turni</h2>
+          <section className="h-full flex flex-col rounded-[20px] border border-slate-200 bg-white p-6 lg:p-7 shadow-xs">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">Prossimi Turni</h2>
+                <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">Turni imminenti e pianificati</p>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigate("calendar")}
@@ -342,7 +345,7 @@ export default function Home({ onNavigate }) {
               />
               <button
                 disabled={saving} // disabilita il pulsante durante il salvataggio per evitare invii multipli
-                className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white"
+                className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-garage-primary text-sm font-medium text-white transition hover:bg-garage-primaryHover"
               >
                 {saving ? "Salvataggio…" : "Crea Gruppo"}
               </button>
@@ -371,7 +374,7 @@ export default function Home({ onNavigate }) {
               />
               <button
                 disabled={saving}
-                className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white"
+                className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-garage-primary text-sm font-medium text-white transition hover:bg-garage-primaryHover"
               >
                 {saving ? "Attendi…" : "Unisciti"}
               </button>
@@ -450,7 +453,7 @@ export default function Home({ onNavigate }) {
 
               <button
                 disabled={saving}
-                className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white"
+                className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-garage-primary text-sm font-medium text-white transition hover:bg-garage-primaryHover"
               >
                 {saving ? "Salvataggio…" : "Aggiungi Veicolo"}
               </button>

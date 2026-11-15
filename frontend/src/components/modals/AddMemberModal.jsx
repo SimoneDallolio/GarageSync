@@ -3,7 +3,7 @@ import Modal from "../Modal";
 import { groupsApi } from "../../services/api";
 
 const inputStyle =
-  "h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
+  "h-11 min-h-[40px] w-full rounded-[10px] border border-slate-200 px-3.5 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
 export default function AddMemberModal({
   group,
@@ -123,7 +123,7 @@ export default function AddMemberModal({
           <button
             type="button"
             onClick={handleClose}
-            className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-secondary"
+            className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover"
           >
             Ho annotato le credenziali e chiudi
           </button>
@@ -293,7 +293,7 @@ export default function AddMemberModal({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-garage-primary px-5 py-2.5 text-xs font-bold text-white transition hover:bg-garage-secondary disabled:opacity-50"
+            className="rounded-xl bg-garage-primary px-5 py-2.5 text-xs font-bold text-white transition hover:bg-garage-primaryHover disabled:opacity-50"
           >
             {saving
               ? "Elaborazione..."
