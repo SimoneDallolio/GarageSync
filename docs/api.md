@@ -1,155 +1,126 @@
-# Documentazione API e Integrazione Google (Calendar & Gmail)
+# API REST e Controllo degli Accessi
 
-[← Torna al README principale](../README.md)
-
----
-
-Tutte le API REST sono versionate con il prefisso `/api/v1` ed è possibile consultarle in formato interattivo su Swagger UI all'indirizzo [http://localhost:8000/docs](http://localhost:8000/docs).
+[Torna al README principale](../README.md)
 
 ---
 
-## 1. Flusso OAuth 2.0 e Google APIs (Calendar & Gmail)
+Le API di GarageSync sono esposte con prefisso `/api/v1` e documentate interattivamente tramite Swagger UI all'indirizzo `http://localhost:8000/docs`.
 
-GarageSync integra Google Workspace con autorizzazioni granulari per sincronizzare automaticamente i turni sul calendario e inviare notifiche email di gruppo.
-
-### Ambiti (Scopes) OAuth 2.0
-- `https://www.googleapis.com/auth/calendar.events`: Consente la creazione, aggiornamento e cancellazione degli eventi sul calendario e l'aggiunta di invitati.
-- `https://www.googleapis.com/auth/gmail.send`: Consente l'invio asincrono di notifiche email per le prenotazioni ai membri del gruppo.
-
-### Architettura del Flusso OAuth
-
-1. **Richiesta URL di Autorizzazione (`GET /api/v1/auth/google/connect`):**
-   - Accetta parametro query opzionale `service` (`calendar` o `gmail`). In base al parametro, richiede unicamente lo scope pertinente o l'insieme completo.
-   - Genera uno stato crittografico firmato contenente l'ID utente (`state`).
-   - Restituisce l'URL `accounts.google.com/o/oauth2/auth` configurato con:
-     * `access_type=offline` (richiede il `refresh_token` per sincronizzazioni a lungo termine).
-     * `prompt=consent` (forza il rilascio del refresh token).
-     * `scope`: `https://www.googleapis.com/auth/calendar.events` e/o `https://www.googleapis.com/auth/gmail.send`.
-
-2. **Redirect & Consenso Utente:**
-   - L'utente effettua l'autorizzazione e Google lo reindirizza all'URI configurato:
-     `http://localhost:5173/calendar?code=4/0AX4X...`
-
-3. **Scambio del Token (`POST /api/v1/auth/google/exchange-token`):**
-   - Il frontend intercetta il parametro `?code=` via `useEffect` (con guard `useRef` anti-doppia esecuzione).
-   - Invia il payload JSON `{ "code": "4/0AX4X..." }` al backend.
-   - Il backend scambia il codice con Google tramite `flow.fetch_token(code=code)`.
-   - Rileva gli ambiti effettivi concessi (`granted_scopes`) e li unisce a quelli già salvati nel DB, salvando `access_token`, `refresh_token` e `scopes` nella colonna `google_tokens` dell'utente.
-   - I flag dinamici `is_calendar_connected` e `is_gmail_connected` riflettono immediatamente i permessi effettivi.
-
-4. **Scollegamento e Revoca:**
-   - `POST /api/v1/auth/google/disconnect-calendar`: Rimuove il permesso Calendar dai token salvati.
-   - `POST /api/v1/auth/google/disconnect-gmail`: Rimuove il permesso Gmail dai token salvati.
-   - `POST` o `DELETE /api/v1/auth/google/disconnect`: Rimuove completamente tutti i token Google dell'utente.
+Tutte le richieste e le risposte adottano il formato JSON con codifica UTF-8. La validazione dei payload in ingresso e la serializzazione delle risposte sono interamente gestite tramite schemi Pydantic v2.
 
 ---
 
-## 2. Endpoint Autenticazione e OAuth (`/api/v1/auth`)
+## 1. Meccanismo di Autenticazione e Sicurezza
 
-| Metodo | Rotta | Auth | Descrizione |
+L'autenticazione si basa su **JSON Web Token (JWT)** firmati con algoritmo crittografico `HS256`.
+
+- **Trasmissione e Storage dei Token:** All'atto del login, il server genera il token e lo imposta nell'intestazione di risposta tramite un cookie HTTP:
+  ```http
+  Set-Cookie: access_token="Bearer <JWT_TOKEN>"; HttpOnly; Path=/; SameSite=Lax
+  ```
+- **Protezione XSS:** Poiche il cookie e contrassegnato con la direttiva `HttpOnly`, non e accessibile da codice JavaScript nel browser, azzerando il rischio di furto del token tramite vulnerabilita di Cross-Site Scripting.
+- **Validazione Automatica delle Sessioni:** Il frontend invia le chiamate con `withCredentials: true`. La dependency FastAPI `get_current_user` estrae il token dal cookie (o in alternativa dall'header `Authorization: Bearer <token>`), verifica la firma, decodifica il subject (`sub = user_id`) e carica l'istanza dell'utente dal database. Se il token e scaduto o non valido, viene restituito lo stato `401 Unauthorized`.
+
+---
+
+## 2. Controllo degli Accessi Basato sui Ruoli (RBAC)
+
+All'interno di ciascun gruppo, i membri possiedono uno dei seguenti ruoli definiti nell'enum `GroupRole`:
+
+1. **ADMIN:**
+   - Gestione completa del gruppo (rinomina, cancellazione).
+   - Aggiunta e rimozione dei membri.
+   - Modifica dei ruoli e dei permessi specifici (`can_add_vehicle`, `can_remove_vehicle`).
+   - Associazione e disassociazione di veicoli.
+   - Creazione, modifica e cancellazione di qualunque prenotazione del gruppo.
+2. **MEMBER:**
+   - Visualizzazione dei veicoli e del calendario condiviso del gruppo.
+   - Creazione delle proprie prenotazioni e cancellazione esclusiva delle prenotazioni create da se stesso.
+   - Aggiunta o rimozione di veicoli solo se esplicitamente autorizzato dai flag booleani `can_add_vehicle` o `can_remove_vehicle`.
+3. **DRIVER:**
+   - Profilo dedicato ai conducenti (es. autisti designati).
+   - Puo essere selezionato e assegnato come conducente (`driver_id`) in fase di prenotazione.
+   - Non puo creare prenotazioni per proprio conto (blocco applicato in `POST /api/v1/bookings`).
+   - Visualizza nel calendario i turni in cui e designato come conducente.
+
+---
+
+## 3. Prevenzione dei Conflitti nelle Prenotazioni
+
+Il servizio `booking_service.py` esegue una doppia verifica vincolante prima di persistere una prenotazione in `POST /api/v1/bookings` e in `PATCH /api/v1/bookings/{id}`:
+
+1. **Conflitto sul Veicolo:**
+   Verifica che non esistano prenotazioni gia confermate per lo stesso `vehicle_id` il cui intervallo si sovrapponga a quello richiesto:
+   $$\text{inizio\_esistente} < \text{fine\_nuova} \quad \land \quad \text{fine\_esistente} > \text{inizio\_nuova}$$
+   In presenza di sovrapposizione, l'API solleva un'eccezione HTTP `409 Conflict` con messaggio esplicito.
+2. **Conflitto sull'Autista:**
+   Se la prenotazione prevede un autista designato (`driver_id`), il sistema verifica su scala globale (anche attraverso gruppi differenti) che l'utente non sia gia impegnato in un altro turno contemporaneo. In caso di collisione, viene restituito lo stato HTTP `409 Conflict`.
+3. **Validita Temporale dell'Intervallo:**
+   Viene verificato che la data di fine sia strettamente successiva alla data di inizio e che l'intervallo non sia posizionato nel passato rispetto all'orario UTC corrente (`400 Bad Request`).
+
+---
+
+## 4. Elenco degli Endpoint REST Principali
+
+### Autenticazione e Account (`/api/v1/auth`)
+
+| Metodo | Percorso | Autenticazione | Descrizione |
 |---|---|---|---|
-| `POST` | `/register` | No | Registra un nuovo utente con password hash bcrypt. |
-| `POST` | `/login` | No | Autentica l'utente e invia il JWT nel cookie `access_token` HttpOnly. |
-| `POST` | `/logout` | No | Cancella il cookie di sessione. |
-| `GET` | `/me` | Sì | Restituisce il profilo dell'utente loggato con i flag `is_calendar_connected` e `is_gmail_connected`. |
-| `PATCH` | `/me` | Sì | Aggiorna nome completo o password dell'utente. |
-| `GET` | `/google/connect` | Sì | Genera l'URL OAuth2 (supporta parametro `service=calendar` o `service=gmail`). |
-| `POST` | `/google/exchange-token` | Sì | Scambia il codice OAuth, effettua il merge degli scope e salva i token. |
-| `POST` | `/google/disconnect-calendar` | Sì | Scollega selettivamente Google Calendar. |
-| `POST` | `/google/disconnect-gmail` | Sì | Scollega selettivamente l'integrazione Gmail. |
-| `POST` / `DELETE` | `/google/disconnect` | Sì | Rimuove tutti i token Google dal profilo utente (disconnessione completa). |
+| `POST` | `/auth/register` | No | Registra un nuovo utente. Richiede `email`, `password` (minimo 8 caratteri) e `full_name`. |
+| `POST` | `/auth/login` | No | Autentica con credenziali e rilascia il cookie `access_token`. |
+| `POST` | `/auth/logout` | No | Cancella il cookie di sessione invalidando l'accesso locale. |
+| `GET` | `/auth/me` | Si | Restituisce il profilo dell'utente autenticato e lo stato di connessione a Google Calendar. |
+| `PATCH` | `/auth/me` | Si | Aggiorna `full_name` o `password` dell'utente autenticato. |
+| `GET` | `/auth/google/connect` | Si | Genera l'URL di autorizzazione per il flusso Google OAuth 2.0. |
+| `POST` | `/auth/google/exchange-token` | Si | Scambia il codice temporaneo OAuth con i token di accesso e rinnovo Google. |
+| `POST` / `DELETE` | `/auth/google/disconnect` | Si | Rimuove i token Google dal profilo utente disattivando la sincronizzazione esterna. |
 
-### Esempio Payload `/google/exchange-token`
-```json
-{
-  "code": "4/0AY0e-xxxx..."
-}
-```
+### Gruppi di Condivisione (`/api/v1/groups`)
 
----
-
-## 3. Endpoint Utenti e Preferenze (`/api/v1/users`)
-
-| Metodo | Rotta | Auth | Descrizione |
+| Metodo | Percorso | Autenticazione | Descrizione |
 |---|---|---|---|
-| `GET` | `/me/preferences` | Sì | Restituisce le preferenze dell'utente loggato (`email_notifications_enabled`). |
-| `PATCH` | `/me/preferences` | Sì | Aggiorna le preferenze utente (es. abilitazione o disattivazione notifiche email). |
+| `GET` | `/groups/` | Si | Elenca tutti i gruppi a cui l'utente appartiene, con membri, ruoli e veicoli. |
+| `POST` | `/groups/` | Si | Crea un nuovo gruppo. L'utente creatore assume automaticamente il ruolo `ADMIN`. |
+| `POST` | `/groups/join` | Si | Consente l'adesione a un gruppo esistente tramite `invite_code`. |
+| `DELETE` | `/groups/{group_id}` | Si | Elimina il gruppo (riservato agli `ADMIN`). |
+| `POST` | `/groups/{group_id}/members` | Si | Aggiunge un membro specificandone email, ruolo e permessi veicoli. |
+| `PATCH` | `/groups/{group_id}/members/{user_id}` | Si | Modifica ruolo o permessi di un membro esistente. |
+| `DELETE` | `/groups/{group_id}/members/{user_id}` | Si | Rimuove un utente dal gruppo o permette l'uscita spontanea. |
+| `GET` | `/groups/{group_id}/available-drivers` | Si | Elenca gli autisti con ruolo `DRIVER` disponibili in un dato intervallo orario. |
+| `POST` | `/groups/{group_id}/vehicles/{vehicle_id}` | Si | Assegna un veicolo personale al gruppo. |
 
-### Esempio Richiesta `PATCH /api/v1/users/me/preferences`
-```json
-{
-  "email_notifications_enabled": false
-}
-```
+### Gestione Veicoli (`/api/v1/vehicles`)
 
-### Risposta Successo
-```json
-{
-  "id": 1,
-  "email": "mario.rossi@example.com",
-  "full_name": "Mario Rossi",
-  "role": "member",
-  "email_notifications_enabled": false,
-  "is_calendar_connected": true,
-  "is_gmail_connected": true,
-  "created_at": "2026-11-04T10:00:00Z"
-}
-```
-
----
-
-## 4. Endpoint Prenotazioni / Calendario (`/api/v1/bookings`)
-
-| Metodo | Rotta | Auth | Descrizione |
+| Metodo | Percorso | Autenticazione | Descrizione |
 |---|---|---|---|
-| `GET` | `/` | Sì | Elenca le prenotazioni dell'utente e dei gruppi a cui appartiene (supporta filtri `start_date` e `end_date`). |
-| `POST` | `/` | Sì | Crea una nuova prenotazione, sincronizza con Google Calendar e notifica via Gmail. |
-| `GET` | `/vehicle/{vehicle_id}` | Sì | Restituisce lo storico prenotazioni di uno specifico veicolo. |
-| `DELETE` | `/{booking_id}` | Sì | Cancella una prenotazione (rimuovendo l'evento corrispondente su Google Calendar). |
+| `GET` | `/vehicles/` | Si | Elenca i veicoli personali e quelli di tutti i gruppi di cui l'utente e membro. |
+| `POST` | `/vehicles/` | Si | Crea un veicolo personale o di gruppo (verificando il permesso `can_add_vehicle`). |
+| `GET` | `/vehicles/{vehicle_id}` | Si | Restituisce i dettagli completi del veicolo e l'ultima posizione registrata. |
+| `PUT` / `PATCH` | `/vehicles/{vehicle_id}` | Si | Aggiorna le caratteristiche anagrafiche, tecniche o le note del veicolo. |
+| `PATCH` | `/vehicles/{vehicle_id}/location` | Si | Aggiorna manualmente coordinate (`latitude`, `longitude`) e nome della posizione. |
+| `DELETE` | `/vehicles/{vehicle_id}` | Si | Elimina o disassocia il veicolo in base ai privilegi del richiedente. |
 
-### Logica di Sincronizzazione e Notifiche
+### Prenotazioni e Calendario (`/api/v1/bookings`)
 
-Quando viene invocato `POST /api/v1/bookings/`:
-1. **Verifica anti-collisione:** controlla che non ci siano turni sovrapposti sullo stesso mezzo.
-2. **Google Calendar con Invitati:** se `sync_to_google_calendar == true`, crea l'evento su Google Calendar includendo come `attendees` tutti i membri del gruppo e inviando gli aggiornamenti con `sendUpdates='all'`.
-3. **Notifiche Asincrone via Gmail API:** tramite `BackgroundTasks`, individua i membri del gruppo con `email_notifications_enabled == true` e invia un'email formattata RFC 2822 tramite `gmail.users().messages().send()`.
-
----
-
-## 5. Endpoint Veicoli (`/api/v1/vehicles`)
-
-| Metodo | Rotta | Auth | Descrizione |
+| Metodo | Percorso | Autenticazione | Descrizione |
 |---|---|---|---|
-| `GET` | `/` | Sì | Elenca tutti i veicoli con coordinate geografiche e tipologia. |
-| `POST` | `/` | Sì | Registra un veicolo con `brand`, `model`, `license_plate`, `vehicle_type` (`auto`, `furgone`, `biciclo`) e opzionale `group_id`. |
-| `GET` | `/{vehicle_id}` | Sì | Restituisce il dettaglio del veicolo. |
-| `PATCH` | `/{vehicle_id}` | Sì | Modifica le proprietà di un veicolo, inclusa la tipologia (`vehicle_type`). |
-| `PATCH` | `/{vehicle_id}/location` | Sì | Aggiorna posizione GPS (`latitude`, `longitude`, `location_name`). |
-| `DELETE` | `/{vehicle_id}` | Sì | Elimina un veicolo (soggetto a permessi). |
+| `GET` | `/bookings/` | Si | Recupera le prenotazioni visibili all'utente. Supporta i filtri query `start_date`, `end_date` e `vehicle_id`. |
+| `POST` | `/bookings/` | Si | Crea una prenotazione dopo validazione anti-conflitto, sincronizza Google Calendar e avvia l'invio delle notifiche email. |
+| `GET` | `/bookings/{booking_id}` | Si | Restituisce il dettaglio di una specifica prenotazione. |
+| `PATCH` | `/bookings/{booking_id}` | Si | Modifica orari, note o autista di una prenotazione esistente (con rivalutazione conflitti). |
+| `DELETE` | `/bookings/{booking_id}` | Si | Cancella la prenotazione e rimuove il corrispondente evento su Google Calendar. |
+| `GET` | `/bookings/vehicle/{vehicle_id}` | Si | Restituisce lo storico completo delle prenotazioni per un singolo veicolo. |
 
-### Esempio Payload Creazione Veicolo
-```json
-{
-  "brand": "Fiat",
-  "model": "Ducato",
-  "license_plate": "AA123BB",
-  "vehicle_type": "furgone",
-  "notes": "Mezzo commerciale per trasporto materiali",
-  "group_id": 1
-}
-```
+### Preferenze Utente (`/api/v1/users`)
 
----
+| Metodo | Percorso | Autenticazione | Descrizione |
+|---|---|---|---|
+| `GET` | `/users/me/preferences` | Si | Restituisce le preferenze di notifica email dell'utente. |
+| `PATCH` | `/users/me/preferences` | Si | Abilita o disabilita il flag `email_notifications_enabled`. |
 
-## 6. Layout UI & Componenti Frontend
+### Telemetria e Posizione Live (`/api/v1/telemetry`)
 
-- **Schermata Calendario (`Calendar.jsx`):**
-  - Header standardizzato con titolo e pulsante primario `+ Nuova Prenotazione`.
-  - Banner discreto con link al Profilo se Google Calendar non è collegato.
-  - Card Legenda interattiva che funge da selettore di filtro per visualizzare solo le prenotazioni del mezzo selezionato (con conteggio turni).
-  - Visualizzazione verticale unificata: griglia mensile interattiva FullCalendar in alto e Bacheca / Agenda cronologica dettagliata sotto.
-- **Schermata Profilo (`Profile.jsx`):**
-  - Card Notifiche Email con interruttore per `email_notifications_enabled`.
-  - Card dedicate separate per Google Calendar e Gmail API con badge di stato e pulsanti specifici di connessione e disconnessione.
-- **Barra di Navigazione Mobile (`BottomNav.jsx`):**
-  - Include 5 tab: Home, Gruppi, Veicoli, Calendario e Profilo.
+| Metodo | Percorso | Autenticazione | Descrizione |
+|---|---|---|---|
+| `POST` | `/telemetry` | Header `X-Device-Key` | Riceve le coordinate GPS dal dispositivo/tracker remoto, aggiorna il database e pubblica l'evento sul broker SSE. |
+| `GET` | `/vehicles/{vehicle_id}/telemetry/stream` | Cookie JWT | Apre una connessione persistente SSE (Server-Sent Events) per ricevere in tempo reale le coordinate del veicolo. |

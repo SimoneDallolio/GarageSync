@@ -1,98 +1,162 @@
-# 🏗️ Architettura & Tech Stack
+# Architettura del Sistema e Struttura del Repository
 
-[← Torna al README principale](../README.md)
-
----
-
-GarageSync adotta un'architettura a microservizi leggeri interamente containerizzata tramite Docker Compose, strutturata su due livelli principali: un backend asincrono in Python (FastAPI) e una Single Page Application reattiva in JavaScript (React + Vite + Tailwind CSS).
-
-```
-+-------------------------------------------------------------------------+
-|                              CLIENT BROWSER                             |
-|       React 18 + Vite SPA (Desktop Sidebar / Mobile BottomNav)          |
-+------------------------------------+------------------------------------+
-                                     |
-               HTTP REST API (JSON)  |  Cookie HttpOnly (JWT)
-                                     v
-+------------------------------------+------------------------------------+
-|                         BACKEND FASTAPI                                 |
-|   - Uvicorn ASGI Server                                                 |
-|   - Pydantic v2 (Validazione e serializzazione schemi)                  |
-|   - Dependency Injection (Session DB, Security/Auth)                    |
-|   - Moduli Domain: Auth, Users, Groups, Vehicles, Bookings              |
-|   - BackgroundTasks: Invio notifiche Gmail & Google Calendar Sync       |
-+------------------+-----------------+-------------------+----------------+
-                   |                 |                   |
-                   v                 v                   v
-            +--------------+  +--------------+   +---------------+
-            |  POSTGRESQL  |  | GOOGLE CLOUD |   | STACK PLG     |
-            |   Database   |  |  Calendar &  |   | Promtail ->   |
-            |  Relazionale |  |  Gmail API   |   | Loki ->       |
-            |  SQLAlchemy  |  |  OAuth 2.0   |   | Grafana       |
-            +--------------+  +--------------+   +---------------+
-```
+[Torna al README principale](../README.md)
 
 ---
 
-## ⚙️ Backend (FastAPI & Python 3.11)
+GarageSync adotta un'architettura client-server disaccoppiata in cui il frontend Single Page Application (SPA) e il backend REST/SSE operano in modo indipendente, integrando un database relazionale per la persistenza transazionale e servizi esterni per calendari e notifiche.
 
-Il backend è organizzato secondo il pattern **API Layer / Domain / Core**:
-
-- **Framework:** [FastAPI](https://fastapi.tiangolo.com/) con server ASGI [Uvicorn](https://www.uvicorn.org/).
-- **Validazione & Schemi:** [Pydantic v2](https://docs.pydantic.dev/) garantisce type-safety e validazione dichiarativa degli input/output.
-- **ORM & DB Layer:** [SQLAlchemy 2.0](https://www.sqlalchemy.org/) con pooling connessioni verso PostgreSQL e driver `psycopg2-binary`.
-- **Autenticazione & Sicurezza:**
-  * Algoritmo `HS256` per la firma dei JSON Web Token (JWT).
-  * Gestione dei token tramite cookie **HttpOnly, SameSite=Lax** per massima protezione contro attacchi XSS.
-  * Hashing delle password con `passlib[bcrypt]`.
-- **Integrazioni Esterne (Google Workspace APIs):**
-  * **OAuth 2.0 Flow:** Autorizzazione granulare per sincronizzazione su Google Calendar e invio notifiche RFC 2822 tramite Gmail API.
-  * Gestione e rinnovo automatico dei token di accesso via `refresh_token`.
-
-### Struttura Directory Backend
-```
-backend/
-├── app/
-│   ├── api/v1/endpoints/  # Controller REST (auth, users, groups, vehicles, bookings)
-│   ├── core/              # Configurazione Pydantic Settings, Security, Logging
-│   ├── db/                # Session factory SQLAlchemy e script di seed
-│   ├── models/            # Modelli ORM (domain.py)
-│   ├── schemas/           # Schemi Pydantic per DTO e risposte API
-│   └── services/          # Client API Google Calendar e Gmail
-├── main.py                # Entrypoint applicativo FastAPI e CORS middleware
-└── Dockerfile             # Immagine container Python 3.11-slim
+```text
++-----------------------------------------------------------------------------------+
+|                                  CLIENT BROWSER                                   |
+|             React 18 + Vite SPA (Desktop Sidebar / Mobile BottomNav)              |
++-----------------------------------------+-----------------------------------------+
+                                          |
+                    Richieste HTTP (REST) |  Cookie HttpOnly (JWT)
+                    Streaming SSE (GPS)   |
+                                          v
++-----------------------------------------------------------------------------------+
+|                                 BACKEND FASTAPI                                   |
+|   - Server ASGI Uvicorn (concorrenza asincrona)                                  |
+|   - Pydantic v2 (Validazione automatica payload e serializzazione DTO)           |
+|   - Dependency Injection (Sessioni DB scoped, estrazione utente JWT)             |
+|   - API Routers: Auth, Users, Groups, Vehicles, Bookings, Telemetry              |
+|   - TelemetryBroker: Gestione in-memory delle code SSE per ogni veicolo           |
+|   - BackgroundTasks: Sincronizzazione Google Calendar e invio email              |
++--------------------+--------------------+--------------------+--------------------+
+                     |                    |                    |
+                     v                    v                    v
+              +--------------+     +--------------+     +--------------+
+              |  POSTGRESQL  |     | GOOGLE CLOUD |     | BREVO / SMTP |
+              |   Database   |     |   Calendar   |     |    Notifiche |
+              |  SQLAlchemy  |     |   OAuth 2.0  |     |   Email JSON |
+              +--------------+     +--------------+     +--------------+
 ```
 
 ---
 
-## 🎨 Frontend (React 18, Vite & Tailwind CSS)
+## 1. Architettura del Backend
 
-Il frontend è un'applicazione reattiva Single Page Application (SPA):
+Il backend e implementato con FastAPI su Python 3.11 ed e progettato secondo il pattern a livelli (API Endpoints, Domain Models, Pydantic Schemas, Business Services e Core Settings):
 
-- **Build Tool:** [Vite](https://vitejs.dev/) con Hot Module Replacement (HMR) istantaneo.
-- **UI Framework & Styling:** [Tailwind CSS](https://tailwindcss.com/) per un design system pulito basato sulla palette istituzionale *GarageSync* (blu petrolio, accenti ciano, sfondi slate).
-- **Design Responsive & Multi-Device:**
-  * **Mobile (< 768px):** Navigazione fissa inferiore (`BottomNav`) a 5 tab (`Home`, `Gruppi`, `Veicoli`, `Calendario`, `Profilo`).
-  * **Desktop & Tablet (≥ 768px):** Barra laterale fissa (`DesktopSidebar`) con visualizzazione estesa e layout multi-colonna.
-- **Componenti Interattivi Principali:**
-  * **FullCalendar:** Calendario mensile interattivo per la pianificazione dei turni con filtri colore deterministici per veicolo.
-  * **Leaflet & React-Leaflet:** Mappe interattive basate su cartografia libera OpenStreetMap per la geolocalizzazione GPS e la selezione del punto di parcheggio.
-  * **Modal Portal:** Modali renderizzati direttamente a livello di root (`createPortal`) con backdrop `backdrop-blur-sm`, blocco dello scroll del body (`overflow-hidden`) e chiusura con tasto ESC o click esterno.
-
-### Struttura Directory Frontend
-```
-frontend/
-├── src/
-│   ├── assets/            # Loghi e risorse statiche
-│   ├── components/        # Modale, Navbar, Sidebar, Mappa Leaflet, Icone
-│   ├── context/           # AuthContext per stato utente globale e refresh token
-│   ├── pages/             # Viste applicative (Home, Groups, Vehicles, Calendar, Profile, Auth)
-│   ├── services/          # Client Axios configurato con intercettori
-│   ├── App.jsx            # Routing logico e gestione sessione
-│   └── main.jsx           # Mount React nel DOM
-└── Dockerfile             # Container Node.js per sviluppo e build
-```
+- **Framework Web e Server ASGI:** FastAPI e Uvicorn gestiscono richieste sincrone e asincrone con elevata concorrenza e basso overhead.
+- **Validazione dei Dati:** Pydantic v2 valida rigorosamente ogni payload in ingresso (date, formati email, targa, coordinate, enum), rigettando dati inconsistenti con codice 422 Unprocessable Entity prima dell'accesso alla business logic.
+- **Accesso ai Dati e Connessioni:** SQLAlchemy 2.0 gestisce le sessioni di database tramite il pattern Dependency Injection (`get_db`), garantendo commit esplicito o rollback in caso di errore.
+- **Autenticazione e Sicurezza:** 
+  - Token JWT firmati con algoritmo HS256 (`PyJWT`).
+  - Il token viene incapsulato in un cookie HTTP `access_token` con flag `HttpOnly`, `SameSite=Lax` (e `Secure=True` in ambienti di produzione HTTPS), impedendo qualsiasi lettura o furto tramite script JavaScript lato client (XSS).
+  - Hashing delle password con `passlib[bcrypt]`.
+- **Emissione Eventi Real-Time (SSE):** Il modulo `telemetry_broker.py` implementa un broker publish-subscribe in memoria basato su code `asyncio.Queue` per lo streaming di coordinate GPS ai client connessi.
 
 ---
 
-[← Torna al README principale](../README.md)
+## 2. Architettura del Frontend
+
+Il frontend e una Single Page Application (SPA) realizzata con React 18 e pacchettizzata tramite Vite:
+
+- **Build Tool:** Vite offre un ambiente di sviluppo rapido con Hot Module Replacement (HMR) e ottimizzazione dei bundle di produzione.
+- **Sistema di Stile:** Tailwind CSS organizza l'interfaccia con classi atomiche e una palette coerente personalizzata (`garage.primary`, `garage.accent`, `garage.accentDark`, `garage.background`).
+- **Gestione dello Stato e Sessione:**
+  - `AuthContext`: Conserva i dati dell'utente autenticato e orchestra le operazioni di login, registrazione, logout e refresh automatico del profilo tramite `GET /api/v1/auth/me`.
+  - Comunicazione HTTP: Axios istanziato con `withCredentials: true` per l'invio trasparente dei cookie JWT nelle chiamate asincrone.
+- **Layout Responsivo Adattivo:**
+  - **Mobile (< 768px):** Navigazione fissa inferiore (`BottomNav.jsx`) a 5 sezioni (Home, Gruppi, Veicoli, Calendario, Profilo) con padding inferiore calibrato.
+  - **Desktop (>= 768px):** Barra laterale fissa (`DesktopSidebar.jsx`) per una fruizione confortevole su schermi ampi.
+- **Componenti Specialistici:**
+  - `FullCalendar`: Rendering interattivo del calendario multi-vista (griglia mensile, vista a lista) per la gestione temporale delle prenotazioni.
+  - `Leaflet` / `React-Leaflet`: Mappa vettoriale basata su tile OpenStreetMap con marker personalizzati per stato e tipologia veicolo.
+  - `EventSource`: Interfaccia nativa del browser per l'ascolto persistente dello stream SSE di telemetria.
+
+---
+
+## 3. Struttura del Repository
+
+L'organizzazione dei file e delle cartelle all'interno del progetto e la seguente:
+
+```text
+GarageSync/
+├── backend/
+│   ├── alembic/                      # Script e versioni di migrazione del database
+│   │   ├── versions/                 # File di migrazione progressivi
+│   │   └── env.py                    # Configurazione runtime di Alembic
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── deps.py               # Dependency injection FastAPI (permessi, ruoli, utente)
+│   │   │   └── endpoints/            # Router HTTP suddivisi per dominio
+│   │   │       ├── auth.py           # Login, registrazione, profilo e Google OAuth
+│   │   │       ├── bookings.py       # Gestione calendario e prenotazioni
+│   │   │       ├── groups.py         # Creazione gruppi, inviti e gestione membri
+│   │   │       ├── telemetry.py      # Ingestione GPS tracker e stream SSE
+│   │   │       ├── users.py          # Preferenze utente (notifiche)
+│   │   │       └── vehicles.py       # Gestione parco mezzi e geolocalizzazione
+│   │   ├── core/
+│   │   │   ├── config.py             # Configurazione centralizzata Pydantic Settings (.env)
+│   │   │   ├── logging_config.py     # Setup logging strutturato su stdout
+│   │   │   └── security.py           # Gestione JWT, hash bcrypt e dependency get_current_user
+│   │   ├── db/
+│   │   │   ├── init_db.py            # Inizializzazione tabelle di base
+│   │   │   ├── seed.py               # Dati di test e popolamento iniziale
+│   │   │   └── session.py            # Engine SQLAlchemy e SessionLocal
+│   │   ├── models/
+│   │   │   └── domain.py             # Modelli ORM SQLAlchemy (User, Group, Vehicle, Booking, GroupMember)
+│   │   ├── schemas/                  # Modelli Pydantic di validazione richiesta e risposta (DTO)
+│   │   │   ├── booking.py
+│   │   │   ├── group.py
+│   │   │   ├── telemetry.py
+│   │   │   ├── user.py
+│   │   │   └── vehicle.py
+│   │   ├── services/                 # Servizi applicativi e integrazioni terze parti
+│   │   │   ├── booking_service.py    # Logica di validazione conflitti orari e autisti
+│   │   │   ├── email_service.py      # Invio email transazionali Brevo HTTP con fallback SMTP
+│   │   │   ├── google_calendar.py    # Sincronizzazione eventi Google Calendar API
+│   │   │   ├── google_client.py      # Gestione credenziali e refresh token Google OAuth
+│   │   │   └── telemetry_broker.py   # Broker publish-subscribe in memoria per SSE
+│   │   └── utils/
+│   │       └── datetime.py           # Utility per normalizzazione fusi orari UTC
+│   ├── alembic.ini                   # File di configurazione Alembic
+│   ├── Dockerfile                    # Definizione immagine Docker per il backend
+│   ├── entrypoint.sh                 # Script di avvio container (attesa DB, migrazioni, Uvicorn)
+│   ├── main.py                       # Applicazione FastAPI, middleware CORS, logging e rotte
+│   └── requirements.txt              # Dipendenze Python del backend
+├── frontend/
+│   ├── public/
+│   │   └── logo.png                  # Asset grafici pubblici
+│   ├── src/
+│   │   ├── assets/                   # Icone e risorse grafiche compilate
+│   │   ├── components/               # Componenti riutilizzabili dell'interfaccia
+│   │   │   ├── modals/               # Modali specializzati (prenotazione, gruppo, veicolo)
+│   │   │   ├── BottomNav.jsx         # Barra di navigazione fissa inferiore per mobile
+│   │   │   ├── DesktopSidebar.jsx    # Barra di navigazione laterale per desktop
+│   │   │   ├── Modal.jsx             # Shell generica per modali con portal
+│   │   │   ├── VehicleCard.jsx       # Scheda veicolo con ricezione telemetria SSE
+│   │   │   ├── VehicleMap.jsx        # Componente mappa Leaflet e selettore posizione
+│   │   │   └── VehicleTypeIcon.jsx   # Iconografia deterministica tipologia mezzo
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx       # React Context per stato di autenticazione
+│   │   ├── hooks/
+│   │   │   ├── useAvailableDrivers.js# Hook per il recupero asincrono autisti disponibili
+│   │   │   └── useGroupPermissions.js# Hook per verifica dei permessi utente nel gruppo
+│   │   ├── pages/                    # Pagine principali dell'applicazione
+│   │   │   ├── Auth.jsx              # Vista di login e registrazione
+│   │   │   ├── Calendar.jsx          # Vista calendario con FullCalendar e bacheca turni
+│   │   │   ├── Dashboard.jsx         # Dashboard riassuntiva
+│   │   │   ├── Groups.jsx            # Gestione gruppi, membri, ruoli e codici invito
+│   │   │   ├── Home.jsx              # Schermata principale con panoramica stato e veicoli
+│   │   │   ├── Profile.jsx           # Gestione profilo utente, notifiche e Google OAuth
+│   │   │   └── Vehicles.jsx          # Gestione veicoli personali e di gruppo
+│   │   ├── services/
+│   │   │   └── api.js                # Modulo Axios centralizzato con funzioni per endpoint
+│   │   ├── App.jsx                   # Componente radice con routing condizionale
+│   │   ├── index.css                 # Direttive Tailwind CSS e stili globali
+│   │   └── main.jsx                  # Entry point React
+│   ├── Dockerfile                    # Definizione immagine Docker per il frontend
+│   ├── package.json                  # Dipendenze e script npm del frontend
+│   ├── tailwind.config.js            # Configurazione estensioni tema e colori Tailwind
+│   └── vite.config.js                # Configurazione server Vite e proxy API
+├── docs/                             # Documentazione tecnica approfondita
+├── simulator/
+│   └── gps_simulator.py              # Script di simulazione dispositivo GPS hardware
+├── docker-compose.yml                # Configurazione Docker Compose multi-servizio
+├── .env.example                      # Template variabili d'ambiente
+└── README.md                         # Documentazione generale e guida all'avvio
+```

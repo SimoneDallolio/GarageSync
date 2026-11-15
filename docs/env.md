@@ -1,54 +1,54 @@
-# Variabili d'Ambiente e Configurazione — GarageSync
+# Variabili d'Ambiente e Configurazione
 
-[← Torna al README principale](../README.md)
-
----
+[Torna al README principale](../README.md)
 
 ---
 
-## 1. File di Configurazione
+GarageSync gestisce la configurazione applicativa attraverso variabili d'ambiente caricate a runtime dal modulo `backend/app/core/config.py` tramite la libreria `pydantic-settings`.
 
-Il backend carica la configurazione dal file `backend/.env` (e dalle variabili d'ambiente passate da `docker-compose.yml` o dal container).
-
-Un template di riferimento è disponibile in:
+In ambiente di sviluppo locale o containerizzato, i valori vengono letti automaticamente dal file `backend/.env`. Due template di riferimento sono forniti nel repository:
 - `.env.example` (nella radice del progetto)
-- `backend/.env.example` (nella cartella backend)
-
-Per avviare il backend in sviluppo:
-```bash
-cp backend/.env.example backend/.env
-```
+- `backend/.env.example` (nella cartella del backend)
 
 ---
 
-## 2. Elenco Variabili d'Ambiente Backend
+## 1. Parametri di Configurazione del Backend
 
-| Variabile | Obbligatoria | Valore Predefinito / Esempio | Descrizione |
+| Variabile | Obbligatoria | Esempio / Default | Descrizione Tecnica |
 |---|---|---|---|
-| `DATABASE_URL` | Sì | `postgresql://postgres:abcd1234@db:5432/garagesync_db` | Stringa di connessione SQLAlchemy a PostgreSQL. In Docker usa `db:5432`. |
-| `SECRET_KEY` | Sì | `change-this-secret-key-in-production` | Chiave crittografica utilizzata per firmare i token JWT della sessione e lo state OAuth. |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `60` | Durata di validità del cookie di sessione JWT in minuti. |
-| `GOOGLE_CLIENT_ID` | Sì (per Google APIs) | `xxxx.apps.googleusercontent.com` | ID client OAuth 2.0 generato su Google Cloud Console. |
-| `GOOGLE_CLIENT_SECRET` | Sì (per Google APIs) | `GOCSPX-xxxx` | Segreto client OAuth 2.0 associato al client ID. |
-| `GOOGLE_REDIRECT_URI` | Sì (per Google APIs) | `http://localhost:5173/calendar` | URI di reindirizzamento frontend dove Google invia l'utente con l'authorization code. |
+| `DATABASE_URL` | Si | `postgresql://postgres:abcd1234@db:5432/garagesync_db` | Stringa di connessione SQLAlchemy per PostgreSQL. Utilizzare `db:5432` quando eseguito in Docker Compose, oppure `localhost:5432` per esecuzione diretta sull'host. |
+| `SECRET_KEY` | Si | `generate_a_secure_random_key_here` | Chiave crittografica segreta per la firma e la verifica dei token JWT (algoritmo HS256) e dello state OAuth. |
+| `ALGORITHM` | No | `HS256` | Algoritmo di crittografia per la firma del token JWT. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `10080` (7 giorni) | Durata di validita del cookie di sessione JWT in minuti. |
+| `GOOGLE_CLIENT_ID` | Opzionale | `xxxx.apps.googleusercontent.com` | Identificativo client OAuth 2.0 ottenuto da Google Cloud Console per l'integrazione Google Calendar. |
+| `GOOGLE_CLIENT_SECRET` | Opzionale | `GOCSPX-xxxx` | Segreto client OAuth 2.0 associato al client ID. |
+| `GOOGLE_REDIRECT_URI` | Opzionale | `http://localhost:5173/calendar` | URI di reindirizzamento frontend dove Google invia l'utente al termine del consenso. |
 | `OAUTHLIB_RELAX_TOKEN_SCOPE` | No | `1` | Permette il rilascio flessibile dei token quando l'utente seleziona o deseleziona scope granulari Google. |
+| `BREVO_API_KEY` | Opzionale | `xkeysib-xxxx` | Chiave API per l'invio di email transazionali tramite Brevo HTTP API v3. |
+| `EMAILS_FROM_EMAIL` | Opzionale | `garagesync.app@gmail.com` | Indirizzo email del mittente per le notifiche di sistema. |
+| `EMAILS_FROM_NAME` | No | `"GarageSync Notifications"` | Nome visualizzato del mittente nelle email inviate ai membri. |
+| `SMTP_HOST` | Opzionale | `smtp.gmail.com` | Server SMTP per invio email di fallback in assenza di Brevo API. |
+| `SMTP_PORT` | No | `587` | Porta del server SMTP di fallback. |
+| `SMTP_USER` | Opzionale | `garagesync.app@gmail.com` | Username per l'autenticazione SMTP. |
+| `SMTP_PASSWORD` | Opzionale | `password_applicativa` | Password applicativa per l'autenticazione SMTP. |
+| `SMTP_TLS` | No | `True` | Abilita la cifratura STARTTLS sulla connessione SMTP. |
+| `SMTP_SSL` | No | `False` | Abilita la cifratura SSL diretta sulla connessione SMTP. |
 
 ---
 
-## 3. Variabili d'Ambiente Servizi Docker
+## 2. Configurazione dei Servizi Docker (`docker-compose.yml`)
 
-In `docker-compose.yml`, i servizi espongono le seguenti variabili predefinite:
+Quando i servizi vengono avviati tramite Docker Compose, i container del database e delle utility utilizzano i seguenti parametri predefiniti:
 
-### Database PostgreSQL (`db`)
-- `POSTGRES_USER`: `postgres`
-- `POSTGRES_PASSWORD`: `abcd1234`
-- `POSTGRES_DB`: `garagesync_db`
-- `Porta`: `5432:5432`
-
-### pgAdmin 4 (`pgadmin`)
-- `PGADMIN_DEFAULT_EMAIL`: `admin@garagesync.com`
-- `PGADMIN_DEFAULT_PASSWORD`: `adminpassword`
-- `Porta`: `8080:80`
-
-### Backend FastAPI (`backend`)
-- Include `DATABASE_URL`, `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` e `OAUTHLIB_RELAX_TOKEN_SCOPE=1`.
+- **Database PostgreSQL (`db`):**
+  - `POSTGRES_USER`: `postgres`
+  - `POSTGRES_PASSWORD`: `abcd1234`
+  - `POSTGRES_DB`: `garagesync_db`
+  - Porta esposta su host: `5432:5432`
+- **Interfaccia pgAdmin 4 (`pgadmin`):**
+  - `PGADMIN_DEFAULT_EMAIL`: `admin@garagesync.com`
+  - `PGADMIN_DEFAULT_PASSWORD`: `adminpassword`
+  - Porta esposta su host: `8080:80`
+- **Stack di Logging PLG:**
+  - `loki`: Ingestione log su porta `3100:3100`
+  - `grafana`: Interfaccia web su porta `3000:3000` con credenziali di primo accesso `admin` / `admin`
