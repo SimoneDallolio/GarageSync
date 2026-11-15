@@ -2,19 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Marker senza immagini esterne: funziona anche nel bundle Vite e su mobile. */
-.garage-vehicle-marker {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border: 3px solid #ffffff;
-  border-radius: 9999px;
-  background: #194456;
-  box-shadow: 0 2px 8px rgb(25 68 86 / 35%);
-  color: #ffffff;
-  font-size: 20px;
-  font-weight: 700;
+/* Leaflet: personalizzazione marker veicoli, stile mappa e attribuzione discreta */
+.garage-vehicle-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Effetto Mappa Chiara / Apple Maps: desaturata, luminosa e morbida per i tasselli OSM */
+.leaflet-tile-pane {
+  filter: saturate(0.65) brightness(1.03) contrast(0.95);
+}
+
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  color: #64748B !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+  padding: 2px 6px !important;
+  border-top-left-radius: 6px !important;
+  margin: 0 !important;
+}
+
+.leaflet-control-attribution a {
+  color: #2474A6 !important;
+  text-decoration: none !important;
+}
+
+.leaflet-control-attribution a:hover {
+  text-decoration: underline !important;
 }
 
 @layer base {

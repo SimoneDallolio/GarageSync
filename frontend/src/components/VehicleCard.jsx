@@ -100,6 +100,7 @@ export default function VehicleCard({
         licensePlate={vehicle.license_plate}
         locationName={telemetry.locationName}
         longitude={telemetry.longitude}
+        vehicleType={vehicle.vehicle_type}
       />
 
       <div className="flex flex-wrap items-center gap-2">

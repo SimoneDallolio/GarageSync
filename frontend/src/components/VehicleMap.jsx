@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { divIcon } from "leaflet";
 import {
   MapContainer,
@@ -8,15 +9,22 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
+import VehicleTypeIcon from "./VehicleTypeIcon";
 
 const DEFAULT_CENTER = [41.9028, 12.4964];
 
-const vehicleMarkerIcon = divIcon({
-  className: "garage-vehicle-marker",
-  html: '<span aria-hidden="true">⌖</span>',
-  iconSize: [36, 36],
-  iconAnchor: [18, 18],
-});
+function createVehicleMarkerIcon(vehicleType = "auto") {
+  const iconMarkup = renderToStaticMarkup(
+    <VehicleTypeIcon type={vehicleType} className="h-4 w-4 text-white" />
+  );
+
+  return divIcon({
+    className: "garage-vehicle-marker-wrapper",
+    html: `<div class="w-9 h-9 rounded-full border-[2.5px] border-white shadow-md flex items-center justify-center bg-[#194456] transition-transform hover:scale-105">${iconMarkup}</div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  });
+}
 
 function hasCoordinates(latitude, longitude) {
   return latitude !== null
@@ -29,6 +37,12 @@ function hasCoordinates(latitude, longitude) {
 
 function MapViewport({ position, zoom }) {
   const map = useMap();
+
+  useEffect(() => {
+    if (map.attributionControl) {
+      map.attributionControl.setPrefix(false);
+    }
+  }, [map]);
 
   // MapContainer applica `center` solo al primo render: questa sincronizza
   // la vista quando l'utente salva una nuova posizione del veicolo.
@@ -55,6 +69,7 @@ function MapTiles() {
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      maxZoom={19}
     />
   );
 }
@@ -68,8 +83,11 @@ export default function VehicleMap({
   longitude,
   locationName,
   licensePlate,
+  vehicleType = "auto",
   height = "h-52",
 }) {
+  const markerIcon = useMemo(() => createVehicleMarkerIcon(vehicleType), [vehicleType]);
+
   if (!hasCoordinates(latitude, longitude)) {
     return (
       <div className={`grid ${height} place-items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 text-center text-sm text-slate-500`}>
@@ -81,10 +99,15 @@ export default function VehicleMap({
   const position = [Number(latitude), Number(longitude)];
   return (
     <div className={`relative z-0 ${height} overflow-hidden rounded-2xl border border-slate-200`}>
-      <MapContainer center={position} className="h-full w-full" scrollWheelZoom={false} zoom={15}>
+      <MapContainer
+        center={position}
+        className="h-full w-full"
+        scrollWheelZoom={false}
+        zoom={15}
+      >
         <MapViewport position={position} zoom={15} />
         <MapTiles />
-        <Marker icon={vehicleMarkerIcon} position={position}>
+        <Marker icon={markerIcon} position={position}>
           <Popup>{locationName || licensePlate || "Posizione del veicolo"}</Popup>
         </Marker>
       </MapContainer>
@@ -100,8 +123,10 @@ export function VehicleLocationPicker({
   latitude,
   longitude,
   onLocationSelect,
+  vehicleType = "auto",
   height = "h-48",
 }) {
+  const markerIcon = useMemo(() => createVehicleMarkerIcon(vehicleType), [vehicleType]);
   const hasSavedPosition = hasCoordinates(latitude, longitude);
   const position = hasSavedPosition
     ? [Number(latitude), Number(longitude)]
@@ -109,11 +134,16 @@ export function VehicleLocationPicker({
 
   return (
     <div className={`relative z-0 ${height} overflow-hidden rounded-2xl border border-slate-200`}>
-      <MapContainer center={position} className="h-full w-full" scrollWheelZoom={false} zoom={hasSavedPosition ? 15 : 6}>
+      <MapContainer
+        center={position}
+        className="h-full w-full"
+        scrollWheelZoom={false}
+        zoom={hasSavedPosition ? 15 : 6}
+      >
         <MapViewport position={position} zoom={hasSavedPosition ? 15 : 6} />
         <MapTiles />
         <MapClickHandler onLocationSelect={onLocationSelect} />
-        {hasSavedPosition && <Marker icon={vehicleMarkerIcon} position={position} />}
+        {hasSavedPosition && <Marker icon={markerIcon} position={position} />}
       </MapContainer>
     </div>
   );

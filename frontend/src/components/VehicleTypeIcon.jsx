@@ -30,7 +30,7 @@ export default function VehicleTypeIcon({
 
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center text-garage-accent"
+      className="inline-flex shrink-0 items-center justify-center"
       title={displayTitle}
       aria-label={displayTitle}
     >

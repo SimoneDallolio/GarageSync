@@ -391,6 +391,7 @@ export default function Vehicles() {
                 height="h-64"
                 latitude={locationDraft.latitude}
                 longitude={locationDraft.longitude}
+                vehicleType={selectedVehicle?.vehicle_type}
                 onLocationSelect={({ latitude, longitude }) => setLocationDraft((current) => ({ ...current, latitude, longitude }))}
               />
               <button className="w-full rounded-xl border border-garage-accent py-2.5 text-sm font-bold text-garage-accent disabled:opacity-60" disabled={locating} onClick={useCurrentPosition} type="button">
