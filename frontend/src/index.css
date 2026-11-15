@@ -10,8 +10,8 @@
   place-items: center;
   border: 3px solid #ffffff;
   border-radius: 9999px;
-  background: #0f3a4c;
-  box-shadow: 0 2px 8px rgb(15 58 76 / 35%);
+  background: #0E3443;
+  box-shadow: 0 2px 8px rgb(14 52 67 / 35%);
   color: #ffffff;
   font-size: 20px;
   font-weight: 700;
@@ -34,10 +34,10 @@
   --fc-border-color: #e2e8f0;
   --fc-page-bg-color: #ffffff;
   --fc-neutral-bg-color: #f8fafc;
-  --fc-today-bg-color: #f0f9ff;
-  --fc-now-indicator-color: #1e6091;
+  --fc-today-bg-color: #e6f2f5;
+  --fc-now-indicator-color: #247ba0;
   --fc-event-border-color: transparent;
-  --fc-highlight-color: rgba(30, 96, 145, 0.08);
+  --fc-highlight-color: rgba(36, 123, 160, 0.08);
 }
 
 .fc .fc-toolbar {
@@ -48,7 +48,7 @@
 .fc .fc-toolbar-title {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #0f3a4c;
+  color: #0e3443;
 }
 
 .fc .fc-button-primary {
@@ -65,20 +65,20 @@
 }
 
 .fc .fc-button-primary:hover {
-  background-color: #0f3a4c;
-  border-color: #0f3a4c;
+  background-color: #0e3443;
+  border-color: #0e3443;
   color: #ffffff;
 }
 
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
-  background-color: #0f3a4c;
-  border-color: #0f3a4c;
+  background-color: #0e3443;
+  border-color: #0e3443;
   color: #ffffff;
 }
 
 .fc .fc-button-primary:focus {
-  box-shadow: 0 0 0 2px rgba(30, 96, 145, 0.2);
+  box-shadow: 0 0 0 2px rgba(36, 123, 160, 0.2);
 }
 
 .fc .fc-col-header-cell {
@@ -134,7 +134,7 @@
 .fc-list-day-cushion {
   background-color: #f1f5f9 !important;
   font-weight: 700 !important;
-  color: #0f3a4c !important;
+  color: #0e3443 !important;
   font-size: 0.85rem !important;
 }
 

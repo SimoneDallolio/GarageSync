@@ -86,7 +86,7 @@ export default function VehicleCard({
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-garage-accent">
+          <span className="rounded-full bg-[#E6F2F8] px-2.5 py-1 text-xs font-bold text-garage-accent">
             {group ? group.name : "Personale"}
           </span>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
@@ -104,7 +104,7 @@ export default function VehicleCard({
 
       <div className="flex flex-wrap items-center gap-2">
         {vehicle.is_available ? (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+          <span className="rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-semibold text-[#1F7A65]">
             Disponibile
           </span>
         ) : vehicle.booked_by_me ? (
@@ -118,8 +118,8 @@ export default function VehicleCard({
         )}
 
         {telemetry.isLive && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 animate-pulse">
-            <span className="h-2 w-2 rounded-full bg-emerald-600"></span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-bold text-[#1F7A65] animate-pulse">
+            <span className="h-2 w-2 rounded-full bg-garage-emerald"></span>
             Live GPS
           </span>
         )}

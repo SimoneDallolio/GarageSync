@@ -1,5 +1,3 @@
-import logo from "../assets/logo.png";
-
 function HomeIcon({ active }) {
   return (
     <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
@@ -56,13 +54,13 @@ const navItems = [
 
 export default function DesktopSidebar({ activeTab, onChange }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white shadow-xs md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#164659] bg-garage-primary shadow-xs md:flex">
       {/* Brand & Logo */}
-      <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-6">
-        <img src={logo} alt="GarageSync Logo" className="h-8 w-auto object-contain" />
+      <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
+        <img src="/logo.png" alt="GarageSync Logo" className="h-11 w-11 shrink-0 object-contain" />
         <div>
-          <span className="text-base font-black tracking-tight text-garage-primary">GarageSync</span>
-          <span className="block text-[11px] font-medium text-slate-400">Your shared mobility platform</span>
+          <span className="text-base font-black tracking-tight text-white">GarageSync</span>
+          <span className="block text-[11px] font-medium text-white/65">Your shared mobility platform</span>
         </div>
       </div>
 
@@ -77,16 +75,16 @@ export default function DesktopSidebar({ activeTab, onChange }) {
               onClick={() => onChange(id)}
               className={`flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-sm font-semibold transition ${
                 active
-                  ? "bg-sky-50 text-garage-primary shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-garage-primary"
+                  ? "bg-white/15 text-white shadow-xs"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className={`transition ${active ? "text-garage-accent" : "text-slate-400"}`}>
+              <span className={`transition ${active ? "text-garage-emerald" : "text-slate-400 group-hover:text-slate-200"}`}>
                 <Icon active={active} />
               </span>
               <span>{label}</span>
               {active && (
-                <span className="ml-auto h-2 w-2 rounded-full bg-garage-accent" />
+                <span className="ml-auto h-2 w-2 rounded-full bg-garage-emerald" />
               )}
             </button>
           );

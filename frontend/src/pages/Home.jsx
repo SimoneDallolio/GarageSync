@@ -91,12 +91,12 @@ export default function Home({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Intestazione / Saluto Header */}
-      <header className="rounded-2xl bg-white p-4 shadow-xs md:p-6">
+      <header className="rounded-2xl border border-[#D8E6EC] bg-gradient-to-br from-white to-[#E6F2F5] p-5 shadow-xs sm:p-6">
         <div>
           <h1 className="text-xl font-bold text-garage-primary sm:text-2xl">
             Ciao, {user?.full_name?.split(" ")[0] || "Utente"}
           </h1>
-          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
             Benvenuto nel tuo garage condiviso. Controlla i tuoi veicoli e turni.
           </p>
         </div>
@@ -116,7 +116,7 @@ export default function Home({ onNavigate }) {
               {groups.length > 0 && canCreateGroups && (
                 <button
                   onClick={() => setModal("createGroup")}
-                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
+                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-primaryHover"
                 >
                   + Crea gruppo
                 </button>
@@ -141,7 +141,7 @@ export default function Home({ onNavigate }) {
                           <div className="flex items-center gap-2">
                             <p className="font-bold text-slate-800 group-hover:text-garage-primary">{group.name}</p>
                             {isAdmin && (
-                              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-garage-accent">
+                              <span className="rounded-full bg-[#E6F6F2] px-2 py-0.5 text-[10px] font-bold text-[#1F7A65]">
                                 Admin
                               </span>
                             )}
@@ -170,11 +170,11 @@ export default function Home({ onNavigate }) {
               <EmptyState title="Non fai ancora parte di un gruppo" description="Partecipa a un gruppo per condividere veicoli o usa un codice invito.">
                 <div className="mt-4 flex flex-wrap justify-center gap-3">
                   {canCreateGroups && (
-                    <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                    <button onClick={() => setModal("createGroup")} className="rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-garage-primaryHover">
                       Crea Gruppo
                     </button>
                   )}
-                  <button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-4 py-2.5 text-xs font-bold text-garage-accent">
+                  <button onClick={() => setModal("joinGroup")} className="rounded-xl border border-garage-accent px-4 py-2.5 text-xs font-bold text-garage-accent transition hover:bg-garage-accent/5">
                     Unisciti con Codice
                   </button>
                 </div>
@@ -192,7 +192,7 @@ export default function Home({ onNavigate }) {
               {vehicles.length > 0 && (hasAdminGroups || canCreateGroups) && (
                 <button
                   onClick={() => setModal("vehicle")}
-                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-accent"
+                  className="rounded-xl bg-garage-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-garage-primaryHover"
                 >
                   + Aggiungi veicolo
                 </button>
@@ -216,7 +216,7 @@ export default function Home({ onNavigate }) {
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-garage-accent">
+                        <span className="rounded-full bg-[#E6F2F8] px-2 py-0.5 text-[10px] font-semibold text-garage-accent">
                           {item.group_id ? "Gruppo" : "Personale"}
                         </span>
                         <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
@@ -230,7 +230,7 @@ export default function Home({ onNavigate }) {
             ) : (
               <EmptyState title="Nessun veicolo registrato" description="Nessun veicolo disponibile nel garage.">
                 {(hasAdminGroups || canCreateGroups) && (
-                  <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white">
+                  <button onClick={() => setModal("vehicle")} className="mt-4 rounded-xl bg-garage-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-garage-primaryHover">
                     Aggiungi Veicolo
                   </button>
                 )}

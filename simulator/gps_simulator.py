@@ -147,7 +147,7 @@ def main() -> None:
             # Controllo input utente non bloccante per toggle pausa
             if is_enter_pressed():
                 paused = not paused
-                status_str = "⏸️ IN PAUSA" if paused else "▶️ ATTIVO (Ripresa trasmissione)"
+                status_str = "⏸ IN PAUSA" if paused else "▶ ATTIVO (Ripresa trasmissione)"
                 print(f"\n[INFO] Simulazione {status_str} (premi INVIO per alternare)...\n")
 
             if not paused:
@@ -155,7 +155,7 @@ def main() -> None:
                 timestamp_str = time.strftime("%H:%M:%S")
                 success, response_msg = send_telemetry(args.url, args.device_uid, args.api_key, lat, lon)
 
-                icon = "📡 [TRASMESSO]" if success else "❌ [ERRORE]"
+                icon = "📡 [TRASMESSO]" if success else " [ERRORE]"
                 print(f"[{timestamp_str}] {icon} Step {index + 1}/{total_steps} -> lat: {lat:.6f}, lon: {lon:.6f} | Risposta: {response_msg}")
 
                 index = (index + 1) % total_steps

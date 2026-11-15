@@ -291,7 +291,7 @@ export default function Vehicles() {
         </div>
         {canAddVehicle && (
           <button
-            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent"
+            className="shrink-0 rounded-xl bg-garage-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover"
             onClick={openCreate}
             type="button"
           >

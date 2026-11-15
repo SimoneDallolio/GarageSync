@@ -294,8 +294,8 @@ export default function Profile() {
               </h2>
             </div>
             {isCalConnected ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F6F2] px-2.5 py-1 text-xs font-bold text-[#1F7A65]">
+                <span className="h-1.5 w-1.5 rounded-full bg-garage-emerald" />
                 Collegato
               </span>
             ) : (
@@ -329,7 +329,7 @@ export default function Profile() {
                 type="button"
                 disabled={connectingCalendar}
                 onClick={handleConnectCalendar}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-garage-primary py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-garage-accent disabled:opacity-60"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-garage-primary py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-garage-primaryHover disabled:opacity-60"
               >
                 <GoogleIcon />
                 <span>{connectingCalendar ? "Collegamento in corso…" : "Collega Google Calendar"}</span>
@@ -341,7 +341,7 @@ export default function Profile() {
         {/* 5. Salva Modifiche Profilo */}
         <button
           disabled={saving}
-          className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-accent disabled:opacity-60"
+          className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover disabled:opacity-60"
         >
           {saving ? "Salvataggio…" : "Salva Modifiche"}
         </button>

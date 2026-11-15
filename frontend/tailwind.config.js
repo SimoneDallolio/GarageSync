@@ -5,14 +5,17 @@ export default {
     extend: {
       colors: {
         garage: {
-          primary: "#0F3A4C",
-          accent: "#1E6091",
-          accentDark: "#174E76",
-          background: "#F4F6F8",
+          primary: "#0E3443",
+          primaryHover: "#164659",
+          accent: "#247BA0",
+          accentDark: "#1D6584",
+          emerald: "#2F9E84",
+          emeraldDark: "#25826C",
+          background: "#F1F5F8",
         },
       },
       boxShadow: {
-        auth: "0 24px 70px -28px rgba(15, 58, 76, 0.32)",
+        auth: "0 24px 70px -28px rgba(14, 52, 67, 0.32)",
       },
     },
   },

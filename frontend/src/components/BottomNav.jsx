@@ -29,7 +29,7 @@ const items = [
 // Barra mobile: visibile solo su schermi < 768px (md:hidden).
 export default function BottomNav({ activeTab, onChange }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,58,76,0.08)] backdrop-blur md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 shadow-[0_-8px_24px_rgba(14,52,67,0.08)] backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-md justify-around px-3 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-2">
         {items.map(({ id, label, Icon }) => {
           const active = id === activeTab;
@@ -42,7 +42,7 @@ export default function BottomNav({ activeTab, onChange }) {
                 active ? "text-garage-primary" : "text-slate-400"
               }`}
             >
-              <span className={`grid h-8 w-10 place-items-center rounded-lg ${active ? "bg-sky-50" : ""}`}>
+              <span className={`grid h-8 w-10 place-items-center rounded-lg ${active ? "bg-[#E6F2F5] text-garage-accent" : ""}`}>
                 <Icon />
               </span>
               {label}

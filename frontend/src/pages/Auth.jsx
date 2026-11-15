@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import logo from "../assets/logo.png";
 import { authApi } from "../services/api";
 
 function EyeIcon({ visible }) {
@@ -85,7 +84,7 @@ export default function Auth({ onAuthenticated }) {
       
       {/* Colonna Sinistra (Sidebar): sfumatura di sfondo scura che ospita l'immagine del logo centrata */}
       <aside className="flex h-48 items-center justify-center bg-garage-primary p-6 md:h-auto md:min-h-full md:p-8">
-        <img className="h-36 max-w-full object-contain sm:h-40 md:h-auto md:w-56" src={logo} alt="GarageSync" />
+        <img className="h-32 max-w-full object-contain sm:h-36 md:h-auto md:w-52" src="/logo.png" alt="GarageSync" />
       </aside>
 
       {/* Colonna Destra: contiene la scheda d'interazione e i moduli di input */}
@@ -179,7 +178,7 @@ export default function Auth({ onAuthenticated }) {
 
             {/* Pulsante Principale d'Azione (CTA): disabilitato durante l'attesa di risposta del backend */}
             <button
-              className="flex h-11 w-full items-center justify-center rounded-lg bg-garage-accent text-sm font-bold text-white shadow-sm transition hover:bg-garage-accentDark focus:outline-none focus:ring-2 focus:ring-garage-accent focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex h-11 w-full items-center justify-center rounded-lg bg-garage-primary text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover focus:outline-none focus:ring-2 focus:ring-garage-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
               disabled={loading}
               type="submit"
             >

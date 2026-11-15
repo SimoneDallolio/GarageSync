@@ -26,7 +26,7 @@ export default function GroupDetailsModal({ group, copiedCode, onClose, onCopyCo
             ))}
           </div>
         </div>
-        <button type="button" onClick={() => onManage(group.id)} className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm hover:bg-garage-accent">
+        <button type="button" onClick={() => onManage(group.id)} className="w-full rounded-xl bg-garage-primary py-3 text-sm font-bold text-white shadow-sm transition hover:bg-garage-primaryHover">
           Gestisci Gruppo
         </button>
       </div>
