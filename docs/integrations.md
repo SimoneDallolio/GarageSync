@@ -40,18 +40,18 @@ GarageSync consente agli utenti di sincronizzare automaticamente le prenotazioni
 
 Le notifiche via email informano tempestivamente i membri del gruppo in merito a nuove prenotazioni o variazioni.
 
-### Architettura di Invio (Brevo HTTP API con Fallback SMTP)
+### Architettura di Invio (Google SMTP - smtp.gmail.com)
 L'invio delle email e orchestrato in modo asincrono per non rallentare il tempo di risposta HTTP dell'API principale:
 
-1. **Esecuzione in Background:** In `POST /api/v1/bookings`, la funzione di notifica viene accodata tramite `fastapi.BackgroundTasks`.
-2. **Filtro dei Destinatari:** Vengono selezionati esclusivamente i membri del gruppo con `notify_on_booking == True` e preferenza globale utente `email_notifications_enabled == True`.
-3. **Canale Primario: Brevo HTTP API:**
-   - Il servizio `email_service.py` formatta il corpo del messaggio in versione testuale e HTML responsive.
-   - Effettua una richiesta HTTP POST a `https://api.brevo.com/v3/smtp/email` utilizzando la chiave `BREVO_API_KEY`.
-   - L'uso di un endpoint HTTP transazionale evita blocchi delle porte SMTP (25/587) tipici di alcuni provider cloud o ambienti containerizzati.
-4. **Canale Secondario di Fallback: Server SMTP:**
-   - Nel caso in cui `BREVO_API_KEY` non sia configurata o la chiamata API restituisca un errore, il sistema tenta automaticamente l'invio tramite connessione diretta SMTP TLS (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`).
-   - In assenza di entrambi i canali, la transazione di prenotazione sul database non viene interrotta: l'errore viene semplicemente tracciato nei log del backend.
+1. **Esecuzione in Background:** In `POST /api/v1/bookings`, la funzione di notifica viene accodata tramite `fastapi.BackgroundTasks` invocando `notify_group_members_on_booking`.
+2. **Sessione Database Indipendente:** Il task apre una sessione autonoma `SessionLocal()` garantendo l'accesso coerente al database anche dopo la chiusura della richiesta HTTP.
+3. **Filtro dei Destinatari:** Vengono selezionati esclusivamente i membri del gruppo con `notify_on_booking == True` e preferenza globale utente `email_notifications_enabled == True`, escludendo il creatore della prenotazione.
+4. **Trasmissione via Google SMTP:**
+   - Il servizio `email_service.py` formatta il corpo del messaggio in formato testuale e HTML responsive.
+   - Si connette al server `smtp.gmail.com` su porta standard `587` avviando la negoziazione crittografata con `STARTTLS`.
+   - Autentica la sessione mediante l'account `garagesync.app@gmail.com` e la relativa Password per le app generata su Google Account.
+   - Imposta l'intestazione mittente `From` su `GarageSync Notifications <garagesync.app@gmail.com>` e `Reply-To` su `noreply@garagesync.app` per evitare risposte involontarie alla casella di sistema.
+   - Il footer delle email notifica in modo esplicito che il messaggio e generato in automatico dal sistema.
 
 ---
 

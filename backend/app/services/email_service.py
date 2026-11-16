@@ -1,12 +1,9 @@
-"""Servizio centralizzato per la composizione e l'invio di email transazionali via Brevo HTTP API (con fallback SMTP)."""
+"""Servizio centralizzato per la composizione e l'invio di email transazionali via Google SMTP (smtp.gmail.com)."""
 
 import html
-import json
 import logging
 import smtplib
 import ssl
-import urllib.error
-import urllib.request
 from datetime import datetime
 from email.message import EmailMessage
 
@@ -17,8 +14,6 @@ from app.db.session import SessionLocal
 from app.models.domain import GroupMember, User, Vehicle
 
 logger = logging.getLogger("garagesync.email")
-
-BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 def _format_datetime(dt: datetime) -> str:
@@ -52,6 +47,9 @@ def build_booking_notification_content(
 {notes_text}
 
 Puoi visualizzare il calendario aggiornato e i dettagli accedendo al portale GarageSync.
+
+---
+Questo messaggio è generato automaticamente dal sistema GarageSync e non è abilitato alla ricezione di risposte. Per comunicazioni o assistenza contatta l'amministratore del gruppo.
 """
 
     notes_html = (
@@ -89,8 +87,9 @@ Puoi visualizzare il calendario aggiornato e i dettagli accedendo al portale Gar
         Accedi a GarageSync per visualizzare la disponibilità completa sulla mappa e sul calendario.
       </p>
     </div>
-    <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      Questa è un'email generata automaticamente da GarageSync.
+    <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; text-align: center; font-size: 12px; color: #94a3b8; line-height: 1.5;">
+      Questo messaggio è generato automaticamente dal sistema GarageSync e non è abilitato alla ricezione di risposte.<br>
+      Per informazioni o supporto rivolgiti all'amministratore del gruppo.
     </div>
   </div>
 </body>
@@ -99,100 +98,63 @@ Puoi visualizzare il calendario aggiornato e i dettagli accedendo al portale Gar
     return subject, plain_text, html_content
 
 
-def send_email_brevo_api(
+def send_booking_notification_email_smtp(
     recipients: list[str],
-    subject: str,
-    html_content: str,
-) -> bool:
-    """Invia un'email a uno o più destinatari tramite le API HTTP di Brevo (POST https://api.brevo.com/v3/smtp/email)."""
-    if not settings.BREVO_API_KEY:
-        logger.warning("BREVO_API_KEY non configurata nel file .env: invio via Brevo saltato.")
-        return False
-
-    sender_email = settings.EMAILS_FROM_EMAIL or settings.SMTP_USER
-    if not sender_email:
-        logger.warning("Nessun indirizzo mittente configurato (EMAILS_FROM_EMAIL o SMTP_USER): invio via Brevo saltato.")
-        return False
-
-    sender_name = settings.EMAILS_FROM_NAME or "GarageSync Notifications"
-
-    payload = {
-        "sender": {
-            "name": sender_name,
-            "email": sender_email,
-        },
-        "to": [{"email": r} for r in recipients],
-        "subject": subject,
-        "htmlContent": html_content,
-    }
-
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        BREVO_API_URL,
-        data=data,
-        headers={
-            "api-key": settings.BREVO_API_KEY,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            status_code = response.getcode()
-            response_body = response.read().decode("utf-8").strip()
-            logger.info(
-                "Email inviata con successo tramite Brevo API (HTTP %s): %s | Destinatari: %s",
-                status_code,
-                response_body,
-                recipients,
-            )
-            return True
-    except urllib.error.HTTPError as exc:
-        err_msg = (exc.read().decode("utf-8") if exc.fp else str(exc)).strip()
-        logger.exception(
-            "Errore invio email Brevo API (HTTP %s): %s",
-            exc.code,
-            err_msg,
-        )
-        return False
-    except Exception as exc:
-        logger.exception("Errore di connessione o timeout verso Brevo API: %s", exc)
-        return False
-
-
-def _send_email_smtp_fallback(
-    recipients: list[str],
-    subject: str,
-    plain_text: str,
-    html_content: str,
     vehicle_name: str,
+    license_plate: str = "",
+    user_name: str = "",
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
+    notes: str | None = None,
 ) -> int:
-    """Invio tramite SMTP di fallback se Brevo API non è configurata o fallisce."""
-    if not settings.SMTP_HOST:
-        logger.warning("Né Brevo API né SMTP_HOST sono configurati: notifica email saltata.")
+    """Invia la notifica di nuova prenotazione via Google SMTP (smtp.gmail.com).
+
+    Utilizza autenticazione STARTTLS su porta 587 con l'account garagesync.app@gmail.com.
+    """
+    valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
+    if not valid_recipients:
+        logger.warning(
+            "Nessun destinatario valido per la notifica della prenotazione di '%s' (ricevuti: %s): invio saltato.",
+            vehicle_name,
+            recipients,
+        )
         return 0
 
-    sender_email = settings.EMAILS_FROM_EMAIL or settings.SMTP_USER
+    if not settings.SMTP_HOST:
+        logger.warning("SMTP_HOST non configurato: notifica email saltata.")
+        return 0
+
+    sender_email = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
     if not sender_email:
-        logger.warning("SMTP_HOST è configurato ma manca il mittente (EMAILS_FROM_EMAIL o SMTP_USER): invio SMTP saltato.")
+        logger.warning("Nessun indirizzo mittente SMTP configurato (SMTP_FROM_EMAIL o SMTP_USER): invio saltato.")
         return 0
 
     if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
         logger.warning(
-            "Credenziali SMTP incomplete (SMTP_USER=%s, SMTP_PASSWORD=%s): tentativo invio senza autenticazione.",
-            bool(settings.SMTP_USER),
+            "Credenziali SMTP incomplete (SMTP_USER=%s, SMTP_PASSWORD impostata=%s): invio non possibile su Gmail.",
+            settings.SMTP_USER,
             bool(settings.SMTP_PASSWORD),
         )
+        return 0
 
-    sender_name = settings.EMAILS_FROM_NAME or "GarageSync Notifications"
+    sender_name = settings.SMTP_FROM_NAME or "GarageSync Notifications"
     from_header = f"{sender_name} <{sender_email}>"
+    reply_to_header = settings.SMTP_REPLY_TO or "noreply@garagesync.app"
+
+    subject, plain_text, html_content = build_booking_notification_content(
+        vehicle_name=vehicle_name,
+        license_plate=license_plate,
+        user_name=user_name,
+        start_time=start_time or datetime.now(),
+        end_time=end_time or datetime.now(),
+        notes=notes,
+    )
 
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = from_header
     msg["To"] = from_header
+    msg["Reply-To"] = reply_to_header
     msg.set_content(plain_text)
     msg.add_alternative(html_content, subtype="html")
 
@@ -207,87 +169,23 @@ def _send_email_smtp_fallback(
                 server.starttls(context=context)
                 server.ehlo()
 
-        if settings.SMTP_USER and settings.SMTP_PASSWORD:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-
-        server.sendmail(sender_email, recipients, msg.as_string())
+        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        server.sendmail(sender_email, valid_recipients, msg.as_string())
         server.quit()
+
         logger.info(
-            "Notifica inviata con successo tramite fallback SMTP in BCC a: %s",
-            recipients,
+            "Notifica email inviata con successo tramite Gmail SMTP a %d destinatari: %s",
+            len(valid_recipients),
+            valid_recipients,
         )
-        return len(recipients)
+        return len(valid_recipients)
     except Exception as smtp_err:
         logger.exception(
             "Errore durante l'invio SMTP per '%s' verso %s: %s",
             vehicle_name,
-            recipients,
+            valid_recipients,
             smtp_err,
         )
-        return 0
-
-
-def send_booking_notification_email_smtp(
-    recipients: list[str],
-    vehicle_name: str,
-    license_plate: str = "",
-    user_name: str = "",
-    start_time: datetime | None = None,
-    end_time: datetime | None = None,
-    notes: str | None = None,
-) -> int:
-    """Invia la notifica di nuova prenotazione via Brevo HTTP API (con fallback su SMTP).
-
-    I destinatari vengono validati e filtrati. In caso di errore o assenza di BREVO_API_KEY,
-    utilizza il fallback SMTP preservando la resilienza del servizio.
-    """
-    valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
-    if not valid_recipients:
-        logger.warning(
-            "Nessun destinatario valido per la notifica della prenotazione di '%s' (ricevuti: %s): invio saltato.",
-            vehicle_name,
-            recipients,
-        )
-        return 0
-
-    subject, plain_text, html_content = build_booking_notification_content(
-        vehicle_name=vehicle_name,
-        license_plate=license_plate,
-        user_name=user_name,
-        start_time=start_time or datetime.now(),
-        end_time=end_time or datetime.now(),
-        notes=notes,
-    )
-
-    # 1. Tentativo con Brevo API (HTTP HTTPS 443)
-    if settings.BREVO_API_KEY:
-        try:
-            success = send_email_brevo_api(
-                recipients=valid_recipients,
-                subject=subject,
-                html_content=html_content,
-            )
-            if success:
-                logger.info("Notifica email inviata con successo a: %s", valid_recipients)
-                return len(valid_recipients)
-            logger.warning("Invio con Brevo API non riuscito: tentativo con server SMTP di fallback...")
-        except Exception as exc:
-            logger.exception("Errore imprevisto durante l'invio con Brevo API: %s", exc)
-
-    # 2. Fallback SMTP
-    try:
-        sent_count = _send_email_smtp_fallback(
-            recipients=valid_recipients,
-            subject=subject,
-            plain_text=plain_text,
-            html_content=html_content,
-            vehicle_name=vehicle_name,
-        )
-        if sent_count > 0:
-            logger.info("Notifica email inviata con successo a: %s", valid_recipients)
-        return sent_count
-    except Exception as exc:
-        logger.exception("Errore imprevisto durante il fallback SMTP: %s", exc)
         return 0
 
 

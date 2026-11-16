@@ -27,9 +27,9 @@ GarageSync adotta un'architettura client-server disaccoppiata in cui il frontend
                      |                    |                    |
                      v                    v                    v
               +--------------+     +--------------+     +--------------+
-              |  POSTGRESQL  |     | GOOGLE CLOUD |     | BREVO / SMTP |
-              |   Database   |     |   Calendar   |     |    Notifiche |
-              |  SQLAlchemy  |     |   OAuth 2.0  |     |   Email JSON |
+              |  POSTGRESQL  |     | GOOGLE CLOUD |     | GMAIL SMTP   |
+              |   Database   |     |   Calendar   |     |  Notifiche   |
+              |  SQLAlchemy  |     |   OAuth 2.0  |     |    STARTTLS  |
               +--------------+     +--------------+     +--------------+
 ```
 
@@ -107,7 +107,7 @@ GarageSync/
 │   │   │   └── vehicle.py
 │   │   ├── services/                 # Servizi applicativi e integrazioni terze parti
 │   │   │   ├── booking_service.py    # Logica di validazione conflitti orari e autisti
-│   │   │   ├── email_service.py      # Invio email transazionali Brevo HTTP con fallback SMTP
+│   │   │   ├── email_service.py      # Invio email transazionali via Google SMTP (smtp.gmail.com)
 │   │   │   ├── google_calendar.py    # Sincronizzazione eventi Google Calendar API
 │   │   │   ├── google_client.py      # Gestione credenziali e refresh token Google OAuth
 │   │   │   └── telemetry_broker.py   # Broker publish-subscribe in memoria per SSE
