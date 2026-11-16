@@ -6,9 +6,7 @@
 
 GarageSync gestisce la configurazione applicativa attraverso variabili d'ambiente caricate a runtime dal modulo `backend/app/core/config.py` tramite la libreria `pydantic-settings`.
 
-In ambiente di sviluppo locale o containerizzato, i valori vengono letti automaticamente dal file `backend/.env`. Due template di riferimento sono forniti nel repository:
-- `.env.example` (nella radice del progetto)
-- `backend/.env.example` (nella cartella del backend)
+In ambiente di sviluppo locale o containerizzato, i valori vengono letti automaticamente dal file `backend/.env`, che deve essere creato prima dell'avvio con i parametri necessari.
 
 ---
 

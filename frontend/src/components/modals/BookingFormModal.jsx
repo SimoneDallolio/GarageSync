@@ -3,7 +3,9 @@ import Modal from "../Modal";
 import { VEHICLE_TYPE_CONFIG } from "../VehicleTypeIcon";
 import { INPUT_STYLE } from "../vehicleConstants";
 import { useAvailableDrivers } from "../../hooks/useAvailableDrivers";
-import { bookingsApi } from "../../services/api";
+import { bookingsApi, groupsApi } from "../../services/api";
+
+const PERSONAL_GROUP_KEY = "personal";
 
 function toLocalISOString(date) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -15,8 +17,10 @@ function toLocalISOString(date) {
 /**
  * Modale unificata per la creazione e la modifica di una prenotazione.
  *
- * Se `initialBooking` è fornito, il componente opera in modalità "Modifica Prenotazione",
- * altrimenti in modalità "Nuova Prenotazione".
+ * Supporta la selezione gerarchica Gruppo -> Veicolo -> Autista:
+ * 1. Selezione del gruppo di appartenenza (o "Personale" per i veicoli privati)
+ * 2. Selezione del veicolo filtrata sul gruppo scelto
+ * 3. Assegnazione dell'autista (solo per veicoli di gruppo, con verifica disponibilità)
  */
 export default function BookingFormModal({
   isOpen,
@@ -33,6 +37,9 @@ export default function BookingFormModal({
 }) {
   const isEditing = Boolean(initialBooking);
 
+  // Lista gruppi caricati dall'API o derivati da groupsById
+  const [loadedGroups, setLoadedGroups] = useState([]);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
   const [vehicleId, setVehicleId] = useState("");
   const [driverId, setDriverId] = useState("");
   const [startTime, setStartTime] = useState("");
@@ -41,20 +48,95 @@ export default function BookingFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Caricamento dei gruppi partecipati dall'utente all'apertura se non già disponibili
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (groupsById && groupsById.size > 0) {
+      setLoadedGroups(Array.from(groupsById.values()));
+    } else {
+      groupsApi
+        .list()
+        .then((res) => setLoadedGroups(res.data || []))
+        .catch(() => setLoadedGroups([]));
+    }
+  }, [isOpen, groupsById]);
+
+  // Verifica se l'utente possiede veicoli personali non associati ad alcun gruppo
+  const hasPersonalVehicles = useMemo(
+    () => vehicles.some((v) => !v.group_id),
+    [vehicles]
+  );
+
+  // Elenco delle opzioni gruppo per la tendina
+  const groupOptions = useMemo(() => {
+    const list = loadedGroups.map((g) => ({
+      key: String(g.id),
+      label: g.name,
+      isPersonal: false,
+    }));
+
+    if (hasPersonalVehicles) {
+      list.push({
+        key: PERSONAL_GROUP_KEY,
+        label: "Personale (Veicoli privati)",
+        isPersonal: true,
+      });
+    }
+
+    return list;
+  }, [loadedGroups, hasPersonalVehicles]);
+
   // Inizializza i valori del form quando la modale si apre
   useEffect(() => {
     if (!isOpen) return;
 
     setError("");
+
     if (initialBooking) {
+      // In modalità modifica, recupera il gruppo del veicolo della prenotazione
+      const currentVehicle = vehicles.find((v) => v.id === initialBooking.vehicle_id);
+      const bookingGroupId = currentVehicle?.group_id
+        ? String(currentVehicle.group_id)
+        : PERSONAL_GROUP_KEY;
+
+      setSelectedGroupId(bookingGroupId);
       setVehicleId(String(initialBooking.vehicle_id));
       setDriverId(initialBooking.driver_id ? String(initialBooking.driver_id) : "");
       setStartTime(toLocalISOString(new Date(initialBooking.start_time)));
       setEndTime(toLocalISOString(new Date(initialBooking.end_time)));
       setSyncToGoogle(Boolean(initialBooking.google_event_id));
     } else {
-      const selectedVId = defaultVehicleId || (vehicles.length > 0 ? String(vehicles[0].id) : "");
-      setVehicleId(selectedVId);
+      // In modalità nuova prenotazione: pre-selezione intelligente del gruppo
+      let targetGroupId = "";
+
+      // 1. Se defaultVehicleId è fornito (es. filtro calendario attivo), usa il gruppo di quel veicolo
+      if (defaultVehicleId) {
+        const defaultVeh = vehicles.find((v) => String(v.id) === String(defaultVehicleId));
+        if (defaultVeh) {
+          targetGroupId = defaultVeh.group_id ? String(defaultVeh.group_id) : PERSONAL_GROUP_KEY;
+        }
+      }
+
+      // 2. Se ancora non determinato, seleziona il primo gruppo disponibile (o Personale)
+      if (!targetGroupId && groupOptions.length > 0) {
+        targetGroupId = groupOptions[0].key;
+      }
+
+      setSelectedGroupId(targetGroupId);
+
+      // Filtra i veicoli del gruppo scelto per pre-selezionare il veicolo
+      const matchingVehicles = vehicles.filter((v) =>
+        targetGroupId === PERSONAL_GROUP_KEY ? !v.group_id : String(v.group_id) === String(targetGroupId)
+      );
+
+      const targetVehicleId = defaultVehicleId && matchingVehicles.some((v) => String(v.id) === String(defaultVehicleId))
+        ? String(defaultVehicleId)
+        : matchingVehicles.length > 0
+        ? String(matchingVehicles[0].id)
+        : "";
+
+      setVehicleId(targetVehicleId);
       setDriverId("");
 
       if (initialStartTime && initialEndTime) {
@@ -70,18 +152,58 @@ export default function BookingFormModal({
       }
       setSyncToGoogle(isCalConnected);
     }
-  }, [isOpen, initialBooking, defaultVehicleId, initialStartTime, initialEndTime, isCalConnected, vehicles]);
+  }, [
+    isOpen,
+    initialBooking,
+    defaultVehicleId,
+    initialStartTime,
+    initialEndTime,
+    isCalConnected,
+    vehicles,
+    groupOptions,
+  ]);
 
-  // Recupera l'oggetto veicolo selezionato
+  // Veicoli filtrati in base al gruppo selezionato
+  const filteredVehicles = useMemo(() => {
+    if (!selectedGroupId) return [];
+    if (selectedGroupId === PERSONAL_GROUP_KEY) {
+      return vehicles.filter((v) => !v.group_id);
+    }
+    return vehicles.filter((v) => String(v.group_id) === String(selectedGroupId));
+  }, [vehicles, selectedGroupId]);
+
+  // Gestione del cambio gruppo
+  const handleGroupChange = (newGroupId) => {
+    setSelectedGroupId(newGroupId);
+
+    // Filtra i veicoli del nuovo gruppo
+    const nextVehicles = vehicles.filter((v) =>
+      newGroupId === PERSONAL_GROUP_KEY ? !v.group_id : String(v.group_id) === String(newGroupId)
+    );
+
+    // Seleziona il primo veicolo disponibile oppure svuota
+    if (nextVehicles.length > 0) {
+      setVehicleId(String(nextVehicles[0].id));
+    } else {
+      setVehicleId("");
+    }
+
+    // Resetta sempre l'autista a nessuno al cambio gruppo
+    setDriverId("");
+  };
+
+  // Recupera l'oggetto veicolo attualmente selezionato
   const selectedVehicleObj = useMemo(
     () => vehicles.find((v) => String(v.id) === String(vehicleId)),
     [vehicles, vehicleId]
   );
 
+  const isPersonalSelected = selectedGroupId === PERSONAL_GROUP_KEY || !selectedVehicleObj?.group_id;
+
   // Hook per il caricamento dinamico degli autisti disponibili
   const { drivers: availableDrivers, loading: loadingDrivers } = useAvailableDrivers({
     isOpen,
-    groupId: selectedVehicleObj?.group_id,
+    groupId: isPersonalSelected ? null : selectedVehicleObj?.group_id,
     startTime,
     endTime,
     excludeBookingId: initialBooking?.id || null,
@@ -94,7 +216,7 @@ export default function BookingFormModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!vehicleId) {
-      setError("Seleziona un veicolo.");
+      setError("Seleziona un veicolo per proseguire con la prenotazione.");
       return;
     }
     if (!startTime || !endTime) {
@@ -108,7 +230,7 @@ export default function BookingFormModal({
     try {
       const payload = {
         vehicle_id: parseInt(vehicleId, 10),
-        driver_id: driverId ? parseInt(driverId, 10) : null,
+        driver_id: !isPersonalSelected && driverId ? parseInt(driverId, 10) : null,
         start_time: new Date(startTime).toISOString(),
         end_time: new Date(endTime).toISOString(),
         sync_to_google_calendar: syncToGoogle,
@@ -148,6 +270,30 @@ export default function BookingFormModal({
           </div>
         )}
 
+        {/* 1. Selezione Gerarchica: Seleziona Gruppo */}
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            Seleziona Gruppo
+          </label>
+          <select
+            className={INPUT_STYLE}
+            value={selectedGroupId}
+            onChange={(e) => handleGroupChange(e.target.value)}
+            required
+          >
+            {groupOptions.length === 0 ? (
+              <option value="">Nessun gruppo disponibile</option>
+            ) : (
+              groupOptions.map((g) => (
+                <option key={g.key} value={g.key}>
+                  {g.label}
+                </option>
+              ))
+            )}
+          </select>
+        </div>
+
+        {/* 2. Selezione Veicolo (filtrato sul gruppo selezionato) */}
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">
             Seleziona Veicolo
@@ -159,18 +305,28 @@ export default function BookingFormModal({
               setVehicleId(e.target.value);
               setDriverId("");
             }}
+            disabled={filteredVehicles.length === 0}
             required
           >
-            {vehicles.map((v) => (
-              <option key={v.id} value={String(v.id)}>
-                {v.brand} {v.model} ({v.license_plate}) [{VEHICLE_TYPE_CONFIG[v.vehicle_type]?.label || "Auto"}]
-              </option>
-            ))}
+            {filteredVehicles.length === 0 ? (
+              <option value="">Nessun veicolo presente in questo gruppo</option>
+            ) : (
+              filteredVehicles.map((v) => (
+                <option key={v.id} value={String(v.id)}>
+                  {v.brand} {v.model} ({v.license_plate}) [{VEHICLE_TYPE_CONFIG[v.vehicle_type]?.label || "Auto"}]
+                </option>
+              ))
+            )}
           </select>
+          {filteredVehicles.length === 0 && (
+            <p className="mt-1 text-xs text-amber-600">
+              Il gruppo selezionato non ha veicoli associati. Aggiungi un veicolo al gruppo o seleziona un altro gruppo.
+            </p>
+          )}
         </div>
 
-        {/* Selettore Autista / Conducente assegnato */}
-        {selectedVehicleObj?.group_id && (
+        {/* 3. Selettore Autista / Conducente assegnato (solo per veicoli di gruppo) */}
+        {!isPersonalSelected && selectedVehicleObj?.group_id && (
           <div>
             <div className="flex items-center justify-between">
               <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -202,6 +358,7 @@ export default function BookingFormModal({
           </div>
         )}
 
+        {/* Inizio e fine prenotazione */}
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">
             Inizio prenotazione
@@ -244,7 +401,11 @@ export default function BookingFormModal({
                 </span>
                 <span className="block text-[11px] text-slate-500">
                   {isEditing
-                    ? "Aggiorna l'evento associato anche nel calendario Google personale e del gruppo."
+                    ? isPersonalSelected
+                      ? "Aggiorna l'evento associato nel tuo calendario Google personale."
+                      : "Aggiorna l'evento associato anche nel calendario Google personale e del gruppo."
+                    : isPersonalSelected
+                    ? "Attivo: l'evento verrà inserito automaticamente sul tuo calendario Google personale."
                     : "Attivo: l'evento verrà inserito automaticamente sul tuo calendario personale e condiviso con gli altri membri del gruppo."}
                 </span>
               </div>
@@ -282,7 +443,7 @@ export default function BookingFormModal({
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !vehicleId || filteredVehicles.length === 0}
             className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-5 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover disabled:opacity-50"
           >
             {submitting

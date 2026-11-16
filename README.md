@@ -63,11 +63,11 @@ Il sistema adotta un'architettura client-server disaccoppiata:
   - Un'istanza attiva di PostgreSQL 15
 
 ### 1. Configurazione delle Variabili d'Ambiente
-Prima di avviare il sistema, creare il file di configurazione copiando il template fornito:
+Prima di avviare il sistema, creare il file di configurazione `backend/.env` contenente le variabili d'ambiente necessarie:
 
 ```bash
-# Copia del template per il backend
-cp backend/.env.example backend/.env
+# Creazione del file backend/.env
+# Inserire i parametri indicati di seguito nel file backend/.env
 ```
 
 Parametri configurabili in `backend/.env`:

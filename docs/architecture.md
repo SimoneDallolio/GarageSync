@@ -157,6 +157,5 @@ GarageSync/
 ├── simulator/
 │   └── gps_simulator.py              # Script di simulazione dispositivo GPS hardware
 ├── docker-compose.yml                # Configurazione Docker Compose multi-servizio
-├── .env.example                      # Template variabili d'ambiente
 └── README.md                         # Documentazione generale e guida all'avvio
 ```

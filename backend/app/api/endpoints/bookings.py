@@ -169,35 +169,23 @@ def create_booking(
 
     # Notifiche email via Brevo / SMTP ai membri del gruppo con notifiche attive
     if vehicle.group_id is not None:
-        from app.services.email_service import send_booking_notification_email_smtp
+        from app.services.email_service import notify_group_members_on_booking
 
-        members_stmt = (
-            select(User.email)
-            .join(GroupMember, GroupMember.user_id == User.id)
-            .where(
-                GroupMember.group_id == vehicle.group_id,
-                User.email_notifications_enabled.is_(True),
-                User.id != current_user.id,
-            )
+        logger.info(
+            "Schedulazione notifica email in background per il gruppo %s | vehicle_id=%s",
+            vehicle.group_id,
+            vehicle.id,
         )
-        recipients = [email for email in db.scalars(members_stmt).all() if email]
-
-        if recipients:
-            logger.info(
-                "Schedulazione notifica email per %d membri del gruppo %s | vehicle_id=%s",
-                len(recipients),
-                vehicle.group_id,
-                vehicle.id,
-            )
-            background_tasks.add_task(
-                send_booking_notification_email_smtp,
-                recipients=recipients,
-                vehicle_name=f"{vehicle.brand} {vehicle.model}",
-                user_name=current_user.full_name,
-                start_time=payload.start_time,
-                end_time=payload.end_time,
-                notes=vehicle.notes,
-            )
+        background_tasks.add_task(
+            notify_group_members_on_booking,
+            group_id=vehicle.group_id,
+            creator_user_id=current_user.id,
+            vehicle_id=vehicle.id,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+        )
+    else:
+        logger.info("Veicolo %s è personale (nessun group_id): nessuna notifica email di gruppo richiesta.", vehicle.id)
 
     created_booking = db.scalar(booking_query().where(Booking.id == booking.id))
     return serialize_booking(created_booking)
