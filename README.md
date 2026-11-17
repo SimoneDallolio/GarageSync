@@ -48,7 +48,7 @@ Il sistema adotta un'architettura client-server disaccoppiata:
 | **Autenticazione** | JWT (`PyJWT`) & Cookie `HttpOnly` | Token firmati con algoritmo HS256 e veicolati in cookie `HttpOnly` per proteggere la sessione contro attacchi XSS. |
 | **Aggiornamenti Real-Time** | Server-Sent Events (SSE) | Scelta preferita a WebSocket o polling: il flusso dati GPS e unidirezionale (server-to-client), viaggia su HTTP standard e supporta nativamente la riconnessione automatica del browser. |
 | **Integrazione Calendario** | Google Calendar API (OAuth 2.0) | Permette agli utenti di visualizzare i turni sui propri dispositivi personali senza installare applicazioni dedicate. |
-| **Notifiche Email** | Google SMTP (`smtp.gmail.com`) | Invio transazionale asincrono via SMTP con cifratura STARTTLS (porta 587) ed email mittente dedicata `garagesync.app@gmail.com`. |
+| **Notifiche Email** | Cloudflare Worker Mailer (Resend) | Invio transazionale asincrono via API REST HTTPS a Cloudflare Worker con autenticazione `X-Api-Key` e inoltro tramite Resend (`garagesync.it`), eliminando dipendenze da server SMTP. |
 | **Containerizzazione** | Docker & Docker Compose | Isolamento completo dei servizi con volumi nominati persistenti per un ambiente riproducibile. |
 
 ---
@@ -76,12 +76,8 @@ Parametri configurabili in `backend/.env`:
 - `ACCESS_TOKEN_EXPIRE_MINUTES`: durata di validita del token di accesso in minuti (predefinito: `10080`, pari a 7 giorni).
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: credenziali OAuth 2.0 generate nella Google Cloud Console per la sincronizzazione del calendario.
 - `GOOGLE_REDIRECT_URI`: URL di callback OAuth impostato su `http://localhost:5173/calendar`.
-- `SMTP_HOST`: server SMTP (predefinito: `smtp.gmail.com`).
-- `SMTP_PORT`: porta del server SMTP (`587` per connessioni STARTTLS).
-- `SMTP_USER`: account mittente (`garagesync.app@gmail.com`).
-- `SMTP_PASSWORD`: password per le app di Google generata sull'account mittente (a 16 caratteri).
-- `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME`: intestazione del mittente (`garagesync.app@gmail.com` / `"GarageSync Notifications"`).
-- `SMTP_REPLY_TO`: indirizzo di risposta impostato su `noreply@garagesync.app`.
+- `MAILER_ENDPOINT_URL`: URL del Cloudflare Worker Mailer (predefinito: `https://garagesync-mailer.simo-dallolio.workers.dev`).
+- `MAILER_SECRET_KEY`: chiave segreta per l'autenticazione tramite header `X-Api-Key` verso il Worker.
 
 ---
 
@@ -170,7 +166,7 @@ La documentazione dettagliata di ciascun modulo e consultabile nella cartella `d
 4. [Aggiornamenti Real-Time tramite Server-Sent Events (SSE)](docs/realtime_sse.md)
    Funzionamento dell'endpoint SSE, gestione delle code broadcast con TelemetryBroker e integrazione del client React.
 5. [Integrazioni Esterne](docs/integrations.md)
-   Dettagli sull'integrazione Google Calendar (OAuth 2.0), notifiche email via Google SMTP e mappe interattive con Leaflet.
+   Dettagli sull'integrazione Google Calendar (OAuth 2.0), notifiche email via Cloudflare Worker Mailer (Resend) e mappe interattive con Leaflet.
 6. [Interfaccia Utente e Organizzazione Responsive](docs/ui_ux.md)
    Struttura delle pagine, componenti modali con React Portals, navigazione mobile-first e design system Tailwind.
 7. [Infrastruttura Docker e Gestione Volumi](docs/docker_volumes.md)

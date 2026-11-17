@@ -1,11 +1,11 @@
-"""Servizio centralizzato per la composizione e l'invio di email transazionali via Google SMTP (smtp.gmail.com)."""
+"""Servizio centralizzato per la composizione e l'invio di email transazionali di notifica via Cloudflare Worker Mailer."""
 
 import html
+import json
 import logging
-import smtplib
-import ssl
+import urllib.error
+import urllib.request
 from datetime import datetime
-from email.message import EmailMessage
 
 from sqlalchemy import select
 
@@ -98,7 +98,68 @@ Questo messaggio è generato automaticamente dal sistema GarageSync e non è abi
     return subject, plain_text, html_content
 
 
-def send_booking_notification_email_smtp(
+def send_email_via_worker(
+    to_email: str,
+    subject: str,
+    html_content: str,
+) -> bool:
+    """Invia una singola email tramite il Cloudflare Worker Mailer (POST su endpoint HTTPS con X-Api-Key)."""
+    if not settings.MAILER_ENDPOINT_URL:
+        logger.warning("MAILER_ENDPOINT_URL non configurato: invio notifica email saltato.")
+        return False
+
+    if not settings.MAILER_SECRET_KEY:
+        logger.warning("MAILER_SECRET_KEY non configurata nel file .env: invio notifica email saltato.")
+        return False
+
+    payload = {
+        "to": to_email,
+        "subject": subject,
+        "html": html_content,
+    }
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        settings.MAILER_ENDPOINT_URL,
+        data=data,
+        headers={
+            "Content-Type": "application/json",
+            "X-Api-Key": settings.MAILER_SECRET_KEY,
+            "User-Agent": "GarageSync-Backend/1.0",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            status_code = response.getcode()
+            response_body = response.read().decode("utf-8").strip()
+            logger.info(
+                "Notifica email inviata con successo tramite Worker Mailer a %s (HTTP %s): %s",
+                to_email,
+                status_code,
+                response_body,
+            )
+            return True
+    except urllib.error.HTTPError as exc:
+        err_msg = (exc.read().decode("utf-8") if exc.fp else str(exc)).strip()
+        logger.exception(
+            "Errore risposta HTTP dal Worker Mailer per %s (HTTP %s): %s",
+            to_email,
+            exc.code,
+            err_msg,
+        )
+        return False
+    except Exception as exc:
+        logger.exception(
+            "Errore di connessione o timeout verso Worker Mailer per %s: %s",
+            to_email,
+            exc,
+        )
+        return False
+
+
+def send_booking_notification_emails(
     recipients: list[str],
     vehicle_name: str,
     license_plate: str = "",
@@ -107,10 +168,7 @@ def send_booking_notification_email_smtp(
     end_time: datetime | None = None,
     notes: str | None = None,
 ) -> int:
-    """Invia la notifica di nuova prenotazione via Google SMTP (smtp.gmail.com).
-
-    Utilizza autenticazione STARTTLS su porta 587 con l'account garagesync.app@gmail.com.
-    """
+    """Invia le notifiche di nuova prenotazione a ciascun destinatario valido tramite Cloudflare Worker Mailer."""
     valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
     if not valid_recipients:
         logger.warning(
@@ -120,28 +178,15 @@ def send_booking_notification_email_smtp(
         )
         return 0
 
-    if not settings.SMTP_HOST:
-        logger.warning("SMTP_HOST non configurato: notifica email saltata.")
-        return 0
-
-    sender_email = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
-    if not sender_email:
-        logger.warning("Nessun indirizzo mittente SMTP configurato (SMTP_FROM_EMAIL o SMTP_USER): invio saltato.")
-        return 0
-
-    if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
+    if not settings.MAILER_ENDPOINT_URL or not settings.MAILER_SECRET_KEY:
         logger.warning(
-            "Credenziali SMTP incomplete (SMTP_USER=%s, SMTP_PASSWORD impostata=%s): invio non possibile su Gmail.",
-            settings.SMTP_USER,
-            bool(settings.SMTP_PASSWORD),
+            "Configurazione Cloudflare Worker Mailer incompleta (URL=%s, Secret Key presente=%s): invio saltato.",
+            settings.MAILER_ENDPOINT_URL,
+            bool(settings.MAILER_SECRET_KEY),
         )
         return 0
 
-    sender_name = settings.SMTP_FROM_NAME or "GarageSync Notifications"
-    from_header = f"{sender_name} <{sender_email}>"
-    reply_to_header = settings.SMTP_REPLY_TO or "noreply@garagesync.app"
-
-    subject, plain_text, html_content = build_booking_notification_content(
+    subject, _, html_content = build_booking_notification_content(
         vehicle_name=vehicle_name,
         license_plate=license_plate,
         user_name=user_name,
@@ -150,43 +195,21 @@ def send_booking_notification_email_smtp(
         notes=notes,
     )
 
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = from_header
-    msg["To"] = from_header
-    msg["Reply-To"] = reply_to_header
-    msg.set_content(plain_text)
-    msg.add_alternative(html_content, subtype="html")
+    success_count = 0
+    for to_email in valid_recipients:
+        try:
+            if send_email_via_worker(to_email=to_email, subject=subject, html_content=html_content):
+                success_count += 1
+        except Exception as exc:
+            logger.exception("Errore imprevisto durante l'invio dell'email a %s: %s", to_email, exc)
 
-    try:
-        context = ssl.create_default_context()
-        if settings.SMTP_SSL:
-            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, context=context, timeout=15)
-        else:
-            server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
-            server.ehlo()
-            if settings.SMTP_TLS:
-                server.starttls(context=context)
-                server.ehlo()
-
-        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.sendmail(sender_email, valid_recipients, msg.as_string())
-        server.quit()
-
-        logger.info(
-            "Notifica email inviata con successo tramite Gmail SMTP a %d destinatari: %s",
-            len(valid_recipients),
-            valid_recipients,
-        )
-        return len(valid_recipients)
-    except Exception as smtp_err:
-        logger.exception(
-            "Errore durante l'invio SMTP per '%s' verso %s: %s",
-            vehicle_name,
-            valid_recipients,
-            smtp_err,
-        )
-        return 0
+    logger.info(
+        "Riepilogo notifiche email prenotazione '%s': inviate con successo %d su %d destinatari.",
+        vehicle_name,
+        success_count,
+        len(valid_recipients),
+    )
+    return success_count
 
 
 def notify_group_members_on_booking(
@@ -261,7 +284,7 @@ def notify_group_members_on_booking(
             vehicle_id,
         )
 
-        send_booking_notification_email_smtp(
+        send_booking_notification_emails(
             recipients=recipients,
             vehicle_name=f"{vehicle.brand} {vehicle.model}",
             license_plate=vehicle.license_plate,

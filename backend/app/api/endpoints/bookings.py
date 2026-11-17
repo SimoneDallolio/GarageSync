@@ -167,7 +167,7 @@ def create_booking(
             booking.google_event_id = event_id
         db.commit()
 
-    # Notifiche email via Gmail SMTP ai membri del gruppo con notifiche attive
+    # Notifiche email via Cloudflare Worker Mailer ai membri del gruppo con notifiche attive
     if vehicle.group_id is not None:
         from app.services.email_service import notify_group_members_on_booking
 

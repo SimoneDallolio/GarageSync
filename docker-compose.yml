@@ -27,12 +27,7 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql://postgres:abcd1234@db:5432/garagesync_db
-      - SMTP_HOST=smtp.gmail.com
-      - SMTP_PORT=587
-      - SMTP_USER=garagesync.app@gmail.com
-      - SMTP_FROM_EMAIL=garagesync.app@gmail.com
-      - SMTP_FROM_NAME=GarageSync Notifications
-      - SMTP_REPLY_TO=noreply@garagesync.app
+      - MAILER_ENDPOINT_URL=https://garagesync-mailer.simo-dallolio.workers.dev
     env_file:
       - ./backend/.env
     volumes:

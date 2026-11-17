@@ -22,15 +22,8 @@ In ambiente di sviluppo locale o containerizzato, i valori vengono letti automat
 | `GOOGLE_CLIENT_SECRET` | Opzionale | `GOCSPX-xxxx` | Segreto client OAuth 2.0 associato al client ID. |
 | `GOOGLE_REDIRECT_URI` | Opzionale | `http://localhost:5173/calendar` | URI di reindirizzamento frontend dove Google invia l'utente al termine del consenso. |
 | `OAUTHLIB_RELAX_TOKEN_SCOPE` | No | `1` | Permette il rilascio flessibile dei token quando l'utente seleziona o deseleziona scope granulari Google. |
-| `SMTP_HOST` | No | `smtp.gmail.com` | Server SMTP Google per l'inoltro delle email. |
-| `SMTP_PORT` | No | `587` | Porta SMTP standard per STARTTLS. |
-| `SMTP_USER` | Si (per notifiche) | `garagesync.app@gmail.com` | Account Google mittente per l'autenticazione SMTP. |
-| `SMTP_PASSWORD` | Si (per notifiche) | `password_applicativa_16_char` | Password per le app generata nell'account Google a due fattori. |
-| `SMTP_TLS` | No | `True` | Abilita la negoziazione STARTTLS obbligatoria su porta 587. |
-| `SMTP_SSL` | No | `False` | Abilita la connessione SSL diretta (non richiesta su porta 587). |
-| `SMTP_FROM_EMAIL` | No | `garagesync.app@gmail.com` | Indirizzo email visualizzato nel campo mittente (`From`). |
-| `SMTP_FROM_NAME` | No | `"GarageSync Notifications"` | Nominativo visualizzato nel campo mittente (`From`). |
-| `SMTP_REPLY_TO` | No | `noreply@garagesync.app` | Indirizzo di risposta per evitare risposte alla casella mittente. |
+| `MAILER_ENDPOINT_URL` | No | `https://garagesync-mailer.simo-dallolio.workers.dev` | URL dell'endpoint HTTPS del Cloudflare Worker Mailer. |
+| `MAILER_SECRET_KEY` | Si (per notifiche) | `segreto_condiviso_mailer` | Chiave di sicurezza inviata nell'header `X-Api-Key` per autenticare le richieste al Worker. |
 
 ---
 

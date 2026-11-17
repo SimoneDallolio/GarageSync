@@ -40,18 +40,18 @@ GarageSync consente agli utenti di sincronizzare automaticamente le prenotazioni
 
 Le notifiche via email informano tempestivamente i membri del gruppo in merito a nuove prenotazioni o variazioni.
 
-### Architettura di Invio (Google SMTP - smtp.gmail.com)
+### Architettura di Invio (Cloudflare Worker Mailer & Resend)
 L'invio delle email e orchestrato in modo asincrono per non rallentare il tempo di risposta HTTP dell'API principale:
 
 1. **Esecuzione in Background:** In `POST /api/v1/bookings`, la funzione di notifica viene accodata tramite `fastapi.BackgroundTasks` invocando `notify_group_members_on_booking`.
 2. **Sessione Database Indipendente:** Il task apre una sessione autonoma `SessionLocal()` garantendo l'accesso coerente al database anche dopo la chiusura della richiesta HTTP.
 3. **Filtro dei Destinatari:** Vengono selezionati esclusivamente i membri del gruppo con `notify_on_booking == True` e preferenza globale utente `email_notifications_enabled == True`, escludendo il creatore della prenotazione.
-4. **Trasmissione via Google SMTP:**
-   - Il servizio `email_service.py` formatta il corpo del messaggio in formato testuale e HTML responsive.
-   - Si connette al server `smtp.gmail.com` su porta standard `587` avviando la negoziazione crittografata con `STARTTLS`.
-   - Autentica la sessione mediante l'account `garagesync.app@gmail.com` e la relativa Password per le app generata su Google Account.
-   - Imposta l'intestazione mittente `From` su `GarageSync Notifications <garagesync.app@gmail.com>` e `Reply-To` su `noreply@garagesync.app` per evitare risposte involontarie alla casella di sistema.
-   - Il footer delle email notifica in modo esplicito che il messaggio e generato in automatico dal sistema.
+4. **Trasmissione via Cloudflare Worker Mailer:**
+   - Il servizio `email_service.py` formatta il corpo del messaggio in formato HTML responsive.
+   - Esegue una richiesta HTTP POST verso l'endpoint `https://garagesync-mailer.simo-dallolio.workers.dev` includendo l'header di autenticazione `X-Api-Key: <MAILER_SECRET_KEY>`.
+   - Il payload JSON inviato rispetta la struttura `{ "to": "...", "subject": "...", "html": "..." }`.
+   - Il Cloudflare Worker riceve la richiesta e provvede all'inoltro affidabile tramite le API di Resend (con dominio mittente verificato `garagesync.it`).
+   - L'approccio basato su chiamate HTTPS verso un Worker elimina i problemi di latenza, handshake TLS e blocco delle porte SMTP (25/465/587) sia in locale sia su server di produzione containerizzati.
 
 ---
 

@@ -25,18 +25,9 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = "http://localhost:5173/calendar"
     OAUTHLIB_RELAX_TOKEN_SCOPE: str = "1"
 
-    # Configurazione Server SMTP Google (smtp.gmail.com)
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-    SMTP_USER: str = "garagesync.app@gmail.com"
-    SMTP_PASSWORD: str = ""
-    SMTP_TLS: bool = True
-    SMTP_SSL: bool = False
-
-    # Mittente e Reply-To per le notifiche email
-    SMTP_FROM_EMAIL: str = "garagesync.app@gmail.com"
-    SMTP_FROM_NAME: str = "GarageSync Notifications"
-    SMTP_REPLY_TO: str = "noreply@garagesync.app"
+    # Cloudflare Worker Mailer (Resend su dominio garagesync.it)
+    MAILER_ENDPOINT_URL: str = "https://garagesync-mailer.simo-dallolio.workers.dev"
+    MAILER_SECRET_KEY: str = ""
 
 
 # Design Pattern Singleton: un'unica istanza di Settings per l'intera applicazione
