@@ -22,8 +22,7 @@ In ambiente di sviluppo locale o containerizzato, i valori vengono letti automat
 | `GOOGLE_CLIENT_SECRET` | Opzionale | `GOCSPX-xxxx` | Segreto client OAuth 2.0 associato al client ID. |
 | `GOOGLE_REDIRECT_URI` | Opzionale | `http://localhost:5173/calendar` | URI di reindirizzamento frontend dove Google invia l'utente al termine del consenso. |
 | `OAUTHLIB_RELAX_TOKEN_SCOPE` | No | `1` | Permette il rilascio flessibile dei token quando l'utente seleziona o deseleziona scope granulari Google. |
-| `MAILER_ENDPOINT_URL` | No | `https://garagesync-mailer.simo-dallolio.workers.dev` | URL dell'endpoint HTTPS del Cloudflare Worker Mailer. |
-| `MAILER_SECRET_KEY` | Si (per notifiche) | `segreto_condiviso_mailer` | Chiave di sicurezza inviata nell'header `X-Api-Key` per autenticare le richieste al Worker. |
+| `RESEND_API_KEY` | Si (per notifiche) | `re_123456789...` | Chiave API di Resend utilizzata per autenticare le richieste HTTP POST verso `https://api.resend.com/emails`. |
 
 ---
 

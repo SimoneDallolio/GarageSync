@@ -40,18 +40,17 @@ GarageSync consente agli utenti di sincronizzare automaticamente le prenotazioni
 
 Le notifiche via email informano tempestivamente i membri del gruppo in merito a nuove prenotazioni o variazioni.
 
-### Architettura di Invio (Cloudflare Worker Mailer & Resend)
+### Architettura di Invio (Resend REST API)
 L'invio delle email e orchestrato in modo asincrono per non rallentare il tempo di risposta HTTP dell'API principale:
 
 1. **Esecuzione in Background:** In `POST /api/v1/bookings`, la funzione di notifica viene accodata tramite `fastapi.BackgroundTasks` invocando `notify_group_members_on_booking`.
 2. **Sessione Database Indipendente:** Il task apre una sessione autonoma `SessionLocal()` garantendo l'accesso coerente al database anche dopo la chiusura della richiesta HTTP.
 3. **Filtro dei Destinatari:** Vengono selezionati esclusivamente i membri del gruppo con `notify_on_booking == True` e preferenza globale utente `email_notifications_enabled == True`, escludendo il creatore della prenotazione.
-4. **Trasmissione via Cloudflare Worker Mailer:**
+4. **Trasmissione Diretta via Resend REST API:**
    - Il servizio `email_service.py` formatta il corpo del messaggio in formato HTML responsive.
-   - Esegue una richiesta HTTP POST verso l'endpoint `https://garagesync-mailer.simo-dallolio.workers.dev` includendo l'header di autenticazione `X-Api-Key: <MAILER_SECRET_KEY>`.
-   - Il payload JSON inviato rispetta la struttura `{ "to": "...", "subject": "...", "html": "..." }`.
-   - Il Cloudflare Worker riceve la richiesta e provvede all'inoltro affidabile tramite le API di Resend (con dominio mittente verificato `garagesync.it`).
-   - L'approccio basato su chiamate HTTPS verso un Worker elimina i problemi di latenza, handshake TLS e blocco delle porte SMTP (25/465/587) sia in locale sia su server di produzione containerizzati.
+   - Esegue una richiesta HTTP POST direttamente verso `https://api.resend.com/emails` con header `Authorization: Bearer <RESEND_API_KEY>` e `Content-Type: application/json`.
+   - Il payload JSON inviato è strutturato come `{"from": "GarageSync <notifiche@garagesync.it>", "to": [destinatario], "subject": subject, "html": html_content}`.
+   - L'interazione diretta via REST HTTPS garantisce latenze minime, tracciabilità e funzionamento identico sia in locale sia in container Docker di produzione.
 
 ---
 

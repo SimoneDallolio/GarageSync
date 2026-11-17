@@ -25,9 +25,8 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = "http://localhost:5173/calendar"
     OAUTHLIB_RELAX_TOKEN_SCOPE: str = "1"
 
-    # Cloudflare Worker Mailer (Resend su dominio garagesync.it)
-    MAILER_ENDPOINT_URL: str = "https://garagesync-mailer.simo-dallolio.workers.dev"
-    MAILER_SECRET_KEY: str = ""
+    # Servizio Notifiche Email via Resend API REST diretta (garagesync.it)
+    RESEND_API_KEY: str = ""
 
 
 # Design Pattern Singleton: un'unica istanza di Settings per l'intera applicazione

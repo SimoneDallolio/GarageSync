@@ -1,4 +1,4 @@
-"""Servizio centralizzato per la composizione e l'invio di email transazionali di notifica via Cloudflare Worker Mailer."""
+"""Servizio centralizzato per la composizione e l'invio di email transazionali di notifica via Resend API REST."""
 
 import html
 import json
@@ -14,6 +14,9 @@ from app.db.session import SessionLocal
 from app.models.domain import GroupMember, User, Vehicle
 
 logger = logging.getLogger("garagesync.email")
+
+RESEND_EMAILS_ENDPOINT = "https://api.resend.com/emails"
+SENDER_IDENTITY = "GarageSync <notifiche@garagesync.it>"
 
 
 def _format_datetime(dt: datetime) -> str:
@@ -98,33 +101,30 @@ Questo messaggio è generato automaticamente dal sistema GarageSync e non è abi
     return subject, plain_text, html_content
 
 
-def send_email_via_worker(
+def send_email_resend(
     to_email: str,
     subject: str,
     html_content: str,
 ) -> bool:
-    """Invia una singola email tramite il Cloudflare Worker Mailer (POST su endpoint HTTPS con X-Api-Key)."""
-    if not settings.MAILER_ENDPOINT_URL:
-        logger.warning("MAILER_ENDPOINT_URL non configurato: invio notifica email saltato.")
-        return False
-
-    if not settings.MAILER_SECRET_KEY:
-        logger.warning("MAILER_SECRET_KEY non configurata nel file .env: invio notifica email saltato.")
+    """Invia una singola email direttamente tramite l'API REST di Resend (POST https://api.resend.com/emails)."""
+    if not settings.RESEND_API_KEY:
+        logger.warning("RESEND_API_KEY non configurata nel file .env: invio notifica email saltato.")
         return False
 
     payload = {
-        "to": to_email,
+        "from": SENDER_IDENTITY,
+        "to": [to_email],
         "subject": subject,
         "html": html_content,
     }
 
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
-        settings.MAILER_ENDPOINT_URL,
+        RESEND_EMAILS_ENDPOINT,
         data=data,
         headers={
+            "Authorization": f"Bearer {settings.RESEND_API_KEY}",
             "Content-Type": "application/json",
-            "X-Api-Key": settings.MAILER_SECRET_KEY,
             "User-Agent": "GarageSync-Backend/1.0",
         },
         method="POST",
@@ -135,7 +135,7 @@ def send_email_via_worker(
             status_code = response.getcode()
             response_body = response.read().decode("utf-8").strip()
             logger.info(
-                "Notifica email inviata con successo tramite Worker Mailer a %s (HTTP %s): %s",
+                "Notifica email inviata con successo tramite Resend API a %s (HTTP %s): %s",
                 to_email,
                 status_code,
                 response_body,
@@ -144,7 +144,7 @@ def send_email_via_worker(
     except urllib.error.HTTPError as exc:
         err_msg = (exc.read().decode("utf-8") if exc.fp else str(exc)).strip()
         logger.exception(
-            "Errore risposta HTTP dal Worker Mailer per %s (HTTP %s): %s",
+            "Errore risposta HTTP da Resend API per %s (HTTP %s): %s",
             to_email,
             exc.code,
             err_msg,
@@ -152,7 +152,7 @@ def send_email_via_worker(
         return False
     except Exception as exc:
         logger.exception(
-            "Errore di connessione o timeout verso Worker Mailer per %s: %s",
+            "Errore di connessione o timeout verso Resend API per %s: %s",
             to_email,
             exc,
         )
@@ -168,7 +168,7 @@ def send_booking_notification_emails(
     end_time: datetime | None = None,
     notes: str | None = None,
 ) -> int:
-    """Invia le notifiche di nuova prenotazione a ciascun destinatario valido tramite Cloudflare Worker Mailer."""
+    """Invia le notifiche di nuova prenotazione a ciascun destinatario valido tramite Resend API."""
     valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
     if not valid_recipients:
         logger.warning(
@@ -178,12 +178,8 @@ def send_booking_notification_emails(
         )
         return 0
 
-    if not settings.MAILER_ENDPOINT_URL or not settings.MAILER_SECRET_KEY:
-        logger.warning(
-            "Configurazione Cloudflare Worker Mailer incompleta (URL=%s, Secret Key presente=%s): invio saltato.",
-            settings.MAILER_ENDPOINT_URL,
-            bool(settings.MAILER_SECRET_KEY),
-        )
+    if not settings.RESEND_API_KEY:
+        logger.warning("RESEND_API_KEY non configurata: invio notifiche email saltato.")
         return 0
 
     subject, _, html_content = build_booking_notification_content(
@@ -198,13 +194,13 @@ def send_booking_notification_emails(
     success_count = 0
     for to_email in valid_recipients:
         try:
-            if send_email_via_worker(to_email=to_email, subject=subject, html_content=html_content):
+            if send_email_resend(to_email=to_email, subject=subject, html_content=html_content):
                 success_count += 1
         except Exception as exc:
-            logger.exception("Errore imprevisto durante l'invio dell'email a %s: %s", to_email, exc)
+            logger.exception("Errore imprevisto durante l'invio dell'email a %s tramite Resend: %s", to_email, exc)
 
     logger.info(
-        "Riepilogo notifiche email prenotazione '%s': inviate con successo %d su %d destinatari.",
+        "Riepilogo notifiche email prenotazione '%s': inviate con successo %d su %d destinatari via Resend.",
         vehicle_name,
         success_count,
         len(valid_recipients),
