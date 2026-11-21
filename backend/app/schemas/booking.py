@@ -5,8 +5,8 @@ from pydantic import BaseModel, field_validator
 
 from app.utils.datetime import normalize_datetime
 
-
-class BookingBase(BaseModel):
+ 
+class BookingBase(BaseModel): #classse padre
     """Campi comuni per la definizione e gestione delle prenotazioni."""
 
     vehicle_id: int
@@ -19,7 +19,7 @@ class BookingBase(BaseModel):
     _normalize_end_time = field_validator("end_time")(normalize_datetime)
 
 
-class BookingCreate(BookingBase):
+class BookingCreate(BookingBase): #eredita da BokingBase
     """Intervallo e veicolo richiesti per creare una nuova prenotazione. Usato nella POST /bookings."""
 
     pass

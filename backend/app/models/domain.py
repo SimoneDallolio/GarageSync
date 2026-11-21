@@ -46,9 +46,9 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
-    google_tokens = Column(Text, nullable=True)  # JSON serializzato dei token OAuth2
-    google_access_token = Column(Text, nullable=True)
-    google_refresh_token = Column(Text, nullable=True)
+    google_tokens = Column(Text, nullable=True)  # JSON serializzato dei token OAuth2, includendo access_token, refresh_token e scopes
+    google_access_token = Column(Text, nullable=True) # Token di accesso OAuth2 per Google Calendar
+    google_refresh_token = Column(Text, nullable=True) # Token di refresh OAuth2 per Google Calendar
     email_notifications_enabled = Column(Boolean, default=True, nullable=False)
     can_create_groups = Column(Boolean, default=True, nullable=False)
 

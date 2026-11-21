@@ -9,11 +9,7 @@ from app.api.deps import get_user_group_membership
 from app.models.domain import Booking, GroupRole, Vehicle
 
 
-def validate_driver_assignment(
-    db: Session,
-    target_vehicle: Vehicle,
-    driver_id: int | None,
-) -> None:
+def validate_driver_assignment(db: Session,target_vehicle: Vehicle,driver_id: int | None) -> None:
     """Valida che l'eventuale driver_id assegnato appartenga al gruppo con ruolo DRIVER.
 
     - Se il veicolo è personale (group_id is None), nessun driver_id può essere assegnato.
@@ -28,7 +24,7 @@ def validate_driver_assignment(
             detail="Non è possibile assegnare un autista per un veicolo personale.",
         )
 
-    driver_mem = get_user_group_membership(db, target_vehicle.group_id, driver_id)
+    driver_mem = get_user_group_membership(db, target_vehicle.group_id, driver_id) # salva il membro del gruppo se esiste, altrimenti None
     if driver_mem is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -42,14 +38,7 @@ def validate_driver_assignment(
         )
 
 
-def check_booking_conflicts(
-    db: Session,
-    vehicle_id: int,
-    driver_id: int | None,
-    start_time: datetime,
-    end_time: datetime,
-    exclude_booking_id: int | None = None,
-) -> None:
+def check_booking_conflicts(db: Session,vehicle_id: int,driver_id: int | None,start_time: datetime,end_time: datetime,exclude_booking_id: int | None = None,) -> None:
     """Verifica sovrapposizioni temporali sul veicolo e globale cross-gruppo sull'autista.
 
     Solleva 409 Conflict se il veicolo o l'autista sono già impegnati nell'intervallo richiesto.
@@ -63,7 +52,7 @@ def check_booking_conflicts(
             Booking.id != exclude_booking_id if exclude_booking_id else True,
         )
     )
-    if db.scalar(vehicle_conflict_stmt) is not None:
+    if db.scalar(vehicle_conflict_stmt) is not None: #db.scalar restituisce il primo risultato della query, oppure None se non ci sono risultati
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Il veicolo è già prenotato nell'intervallo selezionato.",

@@ -5,8 +5,8 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 
 # Radice del backend nel path
-BASE_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(BASE_DIR))
+BASE_DIR = Path(__file__).resolve().parent.parent # backend/
+sys.path.insert(0, str(BASE_DIR)) # Aggiunge la radice del backend al path per consentire l'importazione dei moduli dell'applicazione
 
 from app.core.config import settings
 from app.models.domain import Base
@@ -19,7 +19,7 @@ if config.config_file_name is not None:
 # Sovrascrive l'URL da Pydantic Settings (.env o Docker environment)
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
-target_metadata = Base.metadata
+target_metadata = Base.metadata # importa modelli ORM per generare automaticamente le migrazioni con Alembic
 
 
 def run_migrations_offline() -> None:
@@ -30,8 +30,8 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         compare_type=True,
     )
-    with context.begin_transaction():
-        context.run_migrations()
+    with context.begin_transaction(): # Inizia una transazione
+        context.run_migrations() # Esegue le migrazioni
 
 
 def run_migrations_online() -> None:

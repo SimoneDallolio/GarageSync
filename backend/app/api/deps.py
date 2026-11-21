@@ -42,11 +42,7 @@ def require_group_admin(db: Session, group_id: int, user_id: int) -> GroupMember
     return membership
 
 
-def check_can_manage_booking(
-    db: Session,
-    booking: Booking,
-    current_user_id: int,
-) -> tuple[bool, str | None]:
+def check_can_manage_booking(db: Session,booking: Booking,current_user_id: int) -> tuple[bool, str | None]:
     """Valuta la matrice di autorizzazioni per modificare o cancellare una prenotazione.
 
     Regole RBAC:
@@ -74,12 +70,7 @@ def check_can_manage_booking(
     return False, "Non hai il permesso di gestire questa prenotazione."
 
 
-def sync_user_can_create_groups_on_role_change(
-    db: Session,
-    user_id: int,
-    new_role: GroupRole,
-    current_group_id: int,
-) -> None:
+def sync_user_can_create_groups_on_role_change(db: Session,user_id: int,new_role: GroupRole,current_group_id: int) -> None:
     """Aggiorna dinamicamente user.can_create_groups al variare del ruolo in un gruppo.
 
     - Se new_role è ADMIN o MEMBER: imposta can_create_groups = True
@@ -93,7 +84,7 @@ def sync_user_can_create_groups_on_role_change(
     if new_role in (GroupRole.ADMIN, GroupRole.MEMBER):
         target_user.can_create_groups = True
     elif new_role == GroupRole.DRIVER:
-        other_stmt = (
+        other_stmt = ( # query per verificare se l'utente ha almeno un'altra appartenenza con ruolo ADMIN o MEMBER in altri gruppi
             select(GroupMember.group_id)
             .where(
                 GroupMember.user_id == user_id,

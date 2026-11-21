@@ -37,11 +37,11 @@ def get_oauth_authorization_url(state: str | None = None, service: str | None = 
     return authorization_url
 
 
-def exchange_code_for_tokens(code: str) -> tuple[Any, dict[str, Any]]:
+def exchange_code_for_tokens(code: str) -> tuple[Any, dict[str, Any]]: #invocato nela callback di OAuth
     """Scambia l'authorization code con l'oggetto credentials e il relativo dizionario serializzabile."""
     flow = get_oauth_flow()
-    token_response = flow.fetch_token(code=code) #chiamata http post 
-    credentials = flow.credentials
+    token_response = flow.fetch_token(code=code) #chiamata http post silenziosa verso [https://oauth2.googleapis.com/token]
+    credentials = flow.credentials # oggetto credentials costruito da Google
 
     # Google restituisce lo scope effettivo concesso nel payload di token_response o in granted_scopes
     raw_granted = (
@@ -60,7 +60,7 @@ def exchange_code_for_tokens(code: str) -> tuple[Any, dict[str, Any]]:
     else:
         actual_scopes = []
 
-    data = {
+    data = { # serializza le credenziali in un dizionario per salvarle nel DB
         "token": credentials.token,
         "refresh_token": credentials.refresh_token,
         "token_uri": credentials.token_uri,
@@ -144,16 +144,7 @@ def create_calendar_event(tokens_json: str | None,vehicle_name: str,user_name: s
         return None, updated_tokens
 
 
-def update_calendar_event(
-    tokens_json: str | None,
-    event_id: str | None,
-    vehicle_name: str,
-    user_name: str,
-    start_time: datetime,
-    end_time: datetime,
-    notes: str | None = None,
-    attendees_emails: list[str] | None = None,
-) -> tuple[str | None, str | None]:
+def update_calendar_event(tokens_json: str | None,event_id: str | None,vehicle_name: str,user_name: str,start_time: datetime,end_time: datetime,notes: str | None = None,attendees_emails: list[str] | None = None) -> tuple[str | None, str | None]:
     """Aggiorna un evento esistente su Google Calendar (`events().patch`)."""
     if not event_id:
         return None, None

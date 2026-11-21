@@ -2,7 +2,7 @@
 
 import logging
 from app.db.session import Base, engine
-from app.models import domain  # noqa: F401 - Assicura che tutti i modelli siano registrati nel metadata
+from app.models import domain #carica in memoria tutti i modelli orm definiti registrandole in Base.metadata
 
 logger = logging.getLogger("garagesync.db")
 

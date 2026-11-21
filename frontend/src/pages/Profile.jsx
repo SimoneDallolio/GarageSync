@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import Modal from "../components/Modal";
 import { useAuth } from "../context/AuthContext";
 import { authApi, usersApi } from "../services/api";
 
@@ -31,6 +32,12 @@ export default function Profile() {
   // Stati di caricamento per integrazione Google Calendar
   const [connectingCalendar, setConnectingCalendar] = useState(false);
   const [disconnectingCalendar, setDisconnectingCalendar] = useState(false);
+
+  // Stati per modale eliminazione account
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     if (user?.full_name) {
@@ -139,6 +146,27 @@ export default function Profile() {
       );
     } finally {
       setUpdatingNotifications(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmationText.trim() !== "ELIMINA") {
+      return;
+    }
+    setDeletingAccount(true);
+    setDeleteError("");
+    try {
+      await usersApi.deleteAccount();
+      setIsDeleteModalOpen(false);
+      await logout();
+      window.location.href = "/";
+    } catch (err) {
+      setDeleteError(
+        err.response?.data?.detail ||
+          "Si e' verificato un errore durante l'eliminazione dell'account. Riprova piu' tardi."
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -397,13 +425,106 @@ export default function Profile() {
             <button
               type="button"
               onClick={logout}
-              className="shrink-0 inline-flex h-[38px] items-center justify-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 transition hover:bg-red-100"
+              className="shrink-0 inline-flex h-[38px] items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-4 text-[13px] font-medium text-slate-700 transition hover:bg-slate-100"
             >
               Esci dall'account
             </button>
           </div>
+
+          {/* Riga 3: Elimina Account */}
+          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-[15px] font-semibold text-red-600">
+                Elimina Account
+              </h3>
+              <p className="mt-0.5 text-[13px] text-[#5F666D]">
+                Rimuovi definitivamente il tuo profilo e tutti i dati associati. Questa azione è irreversibile.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteConfirmationText("");
+                setDeleteError("");
+                setIsDeleteModalOpen(true);
+              }}
+              className="shrink-0 inline-flex h-[38px] items-center justify-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 transition hover:bg-red-100"
+            >
+              Elimina account
+            </button>
+          </div>
         </div>
       </section>
+
+      {/* Modale di conferma eliminazione account */}
+      {isDeleteModalOpen && (
+        <Modal
+          title="Eliminazione definitiva account"
+          onClose={() => {
+            if (!deletingAccount) {
+              setIsDeleteModalOpen(false);
+              setDeleteError("");
+              setDeleteConfirmationText("");
+            }
+          }}
+          maxWidth="max-w-lg"
+          footer={
+            <div className="flex w-full items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setDeleteError("");
+                  setDeleteConfirmationText("");
+                }}
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount || deleteConfirmationText.trim() !== "ELIMINA"}
+                onClick={handleDeleteAccount}
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-red-600 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {deletingAccount ? "Eliminazione in corso…" : "Sì, elimina definitivamente"}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
+              <h4 className="text-sm font-semibold text-red-900">
+                Attenzione: azione irreversibile
+              </h4>
+              <p className="mt-1 text-xs text-red-700">
+                L'eliminazione dell'account rimuovera' il tuo profilo, l'accesso ai gruppi, i tuoi veicoli personali e tutte le prenotazioni collegate. Non sara' possibile recuperare queste informazioni in seguito.
+              </p>
+            </div>
+
+            {deleteError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-slate-700">
+                Per confermare l'eliminazione, digita <span className="font-bold text-slate-900">ELIMINA</span> nel campo sottostante:
+              </label>
+              <input
+                type="text"
+                disabled={deletingAccount}
+                value={deleteConfirmationText}
+                onChange={(e) => setDeleteConfirmationText(e.target.value)}
+                placeholder="ELIMINA"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium tracking-wide text-slate-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-500/20 disabled:bg-slate-50"
+              />
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

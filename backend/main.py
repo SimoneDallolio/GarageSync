@@ -36,7 +36,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:3000"],
-    allow_credentials=True,
+    allow_credentials=True, # necessario per inviare cookie e header di autenticazione
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -56,7 +56,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
 async def log_http_request(request: Request, call_next) -> Response:
     """Registra un solo riepilogo per API e il traceback per errori imprevisti."""
     """call_next è la funzione che esegue la richiesta e restituisce la risposta."""
-    started_at = perf_counter()
+    started_at = perf_counter() #calcolo tempo esecuzione della richiesta in millisecondi
     client_ip = request.client.host if request.client else "unknown"
 
     try:
@@ -98,8 +98,8 @@ app.include_router(vehicles_router, prefix="/api/v1")
 # Il router telemetria riceve le coordinate GPS e gestisce gli stream SSE.
 app.include_router(telemetry_router, prefix="/api/v1")
 
-# Redirect automatico dalla radice (/) alla documentazione interattiva.
-@app.get("/", include_in_schema=False)
+
+@app.get("/", include_in_schema=False) #reindirizza automaticamente alla documentazione Swagger interattiva (/docs)
 def root_redirect() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 

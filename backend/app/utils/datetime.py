@@ -15,12 +15,7 @@ def normalize_datetime(value: datetime) -> datetime:
     return value
 
 
-def is_booking_active(
-    start: datetime,
-    end: datetime,
-    *,
-    now: datetime | None = None,
-) -> bool:
+def is_booking_active(start: datetime,end: datetime,*,now: datetime | None = None) -> bool: # il * indica che tutti gli argomenti successivi devono essere passati come keyword arguments
     """Indica se una prenotazione include l'istante indicato o quello corrente."""
     current_time = normalize_datetime(now) if now is not None else utc_now()
-    return normalize_datetime(start) <= current_time <= normalize_datetime(end)
+    return normalize_datetime(start) <= current_time <= normalize_datetime(end) # controlla se il timestamp corrente è compreso tra start e end, normalizzando entrambi in UTC naive

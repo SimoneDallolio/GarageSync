@@ -51,10 +51,7 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def _extract_token(
-    access_token: str | None,
-    credentials: HTTPAuthorizationCredentials | None,
-) -> str | None:
+def _extract_token(access_token: str | None,credentials: HTTPAuthorizationCredentials | None) -> str | None:
     """Legge il token dal cookie HttpOnly oppure dall'header Authorization."""
     # Il cookie è il canale normale per il browser; l'header è utile per Swagger e test API.
     if access_token:
@@ -62,13 +59,10 @@ def _extract_token(
     return credentials.credentials if credentials else None
 
 
-def get_current_user(
-    db: Annotated[Session, Depends(get_db)],
-    access_token: Annotated[str | None, Cookie()] = None,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None,
-) -> User:
+
+def get_current_user(db: Annotated[Session, Depends(get_db)],access_token: Annotated[str | None, Cookie()] = None,credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None) -> User:
     """Restituisce l'utente autenticato, oppure una risposta HTTP 401."""
-    token = _extract_token(access_token, credentials)
+    token = _extract_token(access_token, credentials) #dual extraction: cookie o header Authorization
     if not token:
         raise credentials_exception
 
@@ -87,11 +81,7 @@ def get_current_user(
     return user
 
 
-def get_optional_current_user(
-    db: Annotated[Session, Depends(get_db)],
-    access_token: Annotated[str | None, Cookie()] = None,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None,
-) -> User | None:
+def get_optional_current_user(db: Annotated[Session, Depends(get_db)],access_token: Annotated[str | None, Cookie()] = None,credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None) -> User | None:
     """Restituisce l'utente autenticato se presente e valido, altrimenti None."""
     token = _extract_token(access_token, credentials)
     if not token:

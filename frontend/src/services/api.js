@@ -22,6 +22,7 @@ export const authApi = {
 export const usersApi = {
   getPreferences: () => api.get("/users/me/preferences"),
   updatePreferences: (preferences) => api.patch("/users/me/preferences", preferences),
+  deleteAccount: () => api.delete("/users/me"),
 };
 
 // I servizi raccolgono le chiamate HTTP: le pagine si concentrano su UI e stato.

@@ -1,6 +1,6 @@
 """Broker in memoria per la gestione delle connessioni SSE e trasmissione della telemetria."""
 
-import asyncio
+import asyncio # supporta la programmazione asincrona e la gestione di eventi
 import json
 import logging
 from typing import Any
@@ -12,14 +12,14 @@ class TelemetryBroker:
     """Gestisce iscrizioni e pubblicazioni broadcast per ciascun vehicle_id."""
 
     def __init__(self) -> None:
-        self._subscribers: dict[int, set[asyncio.Queue]] = {}
-        self._lock = asyncio.Lock()
+        self._subscribers: dict[int, set[asyncio.Queue]] = {} # mapping tra vehicle_id e set di code asyncio.Queue per i listener SSE
+        self._lock = asyncio.Lock() # asyncio.Lock() per garantire l'accesso thread-safe alle strutture dati condivise tra più coroutine.
 
     async def subscribe(self, vehicle_id: int) -> asyncio.Queue:
         """Iscrive un client (coda) alla ricezione degli eventi per vehicle_id."""
         queue: asyncio.Queue = asyncio.Queue()
-        async with self._lock:
-            if vehicle_id not in self._subscribers:
+        async with self._lock: # acquisisce il lock per garantire che l'accesso alla struttura dati _subscribers sia thread-safe, evitando condizioni di gara tra più coroutine.
+            if vehicle_id not in self._subscribers: # se non esiste ancora un set di listener per il vehicle_id, inizializza un nuovo set vuoto
                 self._subscribers[vehicle_id] = set()
             self._subscribers[vehicle_id].add(queue)
             count = len(self._subscribers[vehicle_id])
@@ -50,5 +50,5 @@ class TelemetryBroker:
                 logger.warning("Coda piena per il listener del veicolo %s", vehicle_id)
 
 
-# Istanza singleton del broker
+# Istanza singleton del broker perchè deve essere condivisa tra tutte le richieste SSE e i task di pubblicazione.
 telemetry_broker = TelemetryBroker()

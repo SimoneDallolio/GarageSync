@@ -24,14 +24,7 @@ def _format_datetime(dt: datetime) -> str:
     return dt.strftime("%d/%m/%Y alle %H:%M")
 
 
-def build_booking_notification_content(
-    vehicle_name: str,
-    license_plate: str,
-    user_name: str,
-    start_time: datetime,
-    end_time: datetime,
-    notes: str | None = None,
-) -> tuple[str, str, str]:
+def build_booking_notification_content(vehicle_name: str,license_plate: str,user_name: str,start_time: datetime,end_time: datetime,notes: str | None = None,) -> tuple[str, str, str]:
     """Costruisce Subject, Plain Text e HTML per la notifica di nuova prenotazione."""
     start_str = _format_datetime(start_time)
     end_str = _format_datetime(end_time)
@@ -101,11 +94,7 @@ Questo messaggio è generato automaticamente dal sistema GarageSync e non è abi
     return subject, plain_text, html_content
 
 
-def send_email_resend(
-    to_email: str,
-    subject: str,
-    html_content: str,
-) -> bool:
+def send_email_resend(to_email: str,subject: str,html_content: str,) -> bool:
     """Invia una singola email direttamente tramite l'API REST di Resend (POST https://api.resend.com/emails)."""
     if not settings.RESEND_API_KEY:
         logger.warning("RESEND_API_KEY non configurata nel file .env: invio notifica email saltato.")
@@ -118,9 +107,9 @@ def send_email_resend(
         "html": html_content,
     }
 
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        RESEND_EMAILS_ENDPOINT,
+    data = json.dumps(payload).encode("utf-8") # serializza il payload in JSON e lo codifica in bytes UTF-8 per l'invio HTTP
+    req = urllib.request.Request( # crea la richiesta HTTP POST verso l'endpoint Resend con intestazioni e dati JSON
+        RESEND_EMAILS_ENDPOINT, 
         data=data,
         headers={
             "Authorization": f"Bearer {settings.RESEND_API_KEY}",
@@ -131,7 +120,7 @@ def send_email_resend(
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
+        with urllib.request.urlopen(req, timeout=15) as response: # invia la richiesta e attende la risposta, con timeout di 15 secondi
             status_code = response.getcode()
             response_body = response.read().decode("utf-8").strip()
             logger.info(
@@ -159,15 +148,7 @@ def send_email_resend(
         return False
 
 
-def send_booking_notification_emails(
-    recipients: list[str],
-    vehicle_name: str,
-    license_plate: str = "",
-    user_name: str = "",
-    start_time: datetime | None = None,
-    end_time: datetime | None = None,
-    notes: str | None = None,
-) -> int:
+def send_booking_notification_emails(recipients: list[str],vehicle_name: str,license_plate: str = "",user_name: str = "",start_time: datetime | None = None,end_time: datetime | None = None,notes: str | None = None) -> int:
     """Invia le notifiche di nuova prenotazione a ciascun destinatario valido tramite Resend API."""
     valid_recipients = list(set([r.strip() for r in recipients if r and "@" in r]))
     if not valid_recipients:
@@ -182,7 +163,7 @@ def send_booking_notification_emails(
         logger.warning("RESEND_API_KEY non configurata: invio notifiche email saltato.")
         return 0
 
-    subject, _, html_content = build_booking_notification_content(
+    subject, _, html_content = build_booking_notification_content( # il _ indica che non ci interessa il plain_text in questa funzione, solo subject e html_content
         vehicle_name=vehicle_name,
         license_plate=license_plate,
         user_name=user_name,
@@ -192,7 +173,7 @@ def send_booking_notification_emails(
     )
 
     success_count = 0
-    for to_email in valid_recipients:
+    for to_email in valid_recipients: # invia la notifica a ciascun destinatario valido, registrando eventuali errori senza interrompere il ciclo
         try:
             if send_email_resend(to_email=to_email, subject=subject, html_content=html_content):
                 success_count += 1
@@ -208,13 +189,7 @@ def send_booking_notification_emails(
     return success_count
 
 
-def notify_group_members_on_booking(
-    group_id: int,
-    creator_user_id: int,
-    vehicle_id: int,
-    start_time: datetime,
-    end_time: datetime,
-) -> None:
+def notify_group_members_on_booking(group_id: int,creator_user_id: int,vehicle_id: int,start_time: datetime,end_time: datetime,) -> None:
     """BackgroundTask sicuro con sessione database indipendente SessionLocal().
 
     Recupera i dati aggiornati del veicolo e filtra i membri del gruppo destinatari
@@ -240,7 +215,7 @@ def notify_group_members_on_booking(
             .join(GroupMember, GroupMember.user_id == User.id)
             .where(GroupMember.group_id == group_id)
         )
-        members = db.execute(stmt).all()
+        members = db.execute(stmt).all() # Recupera tutti i membri del gruppo con le informazioni necessarie per la notifica
 
         recipients: list[str] = []
         for uid, email, email_enabled, group_notify in members:

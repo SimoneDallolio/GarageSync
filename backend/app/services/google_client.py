@@ -37,7 +37,8 @@ ALL_SCOPES = [
 ]
 
 def is_google_configured() -> bool:
-    """Verifica se le credenziali OAuth di Google e l'SDK sono configurati correttamente nel sistema."""
+    """Verifica se le credenziali OAuth di Google e l'SDK sono configurati correttamente nel sistema.
+       usata per sapere se abilitare/disabilitare pulsanti di connessione a Google Calendar nell'interfaccia web."""
     if not GOOGLE_PACKAGES_AVAILABLE:
         return False
     return bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)
@@ -53,17 +54,17 @@ def get_oauth_flow(scopes: list[str] | None = None) -> Any:
         "web": {
             "client_id": settings.GOOGLE_CLIENT_ID,
             "client_secret": settings.GOOGLE_CLIENT_SECRET,
-            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-            "token_uri": "https://oauth2.googleapis.com/token",
-            "redirect_uris": [settings.GOOGLE_REDIRECT_URI],
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth", #dove mandare l'utente
+            "token_uri": "https://oauth2.googleapis.com/token", # dove scambiare il code con access token e refresh token
+            "redirect_uris": [settings.GOOGLE_REDIRECT_URI], # dove Google rimanda l'utente dopo il login e autorizzazione
         }
     }
     # Crea un oggetto Flow per gestire il flusso OAuth 2.0, specificando gli scopes richiesti e l'URI di reindirizzamento.
     flow = Flow.from_client_config(
         client_config=client_config,
-        scopes=scopes or ALL_SCOPES,
+        scopes=scopes or ALL_SCOPES, # quali permessi richiedere all'utente
         redirect_uri=settings.GOOGLE_REDIRECT_URI,
-        autogenerate_code_verifier=False,
+        autogenerate_code_verifier=False, # Disabilita PKCE per il flusso web standard, poiché il client secret è già sicuro.
     )
     flow.code_verifier = None
     return flow
@@ -124,8 +125,8 @@ def get_google_service(service_name: str, version: str, tokens_json: str | None,
         return None, None
 
     try:
-        service = build(service_name, version, credentials=credentials, cache_discovery=False)
-        return service, updated_tokens
+        service = build(service_name, version, credentials=credentials, cache_discovery=False) # crea un client per le api google
+        return service, updated_tokens # altre a service ritorna eventuali token aggiornati da salvare nel DB
     except Exception as exc:
         logger.warning("Impossibile inizializzare servizio Google %s (%s): %s", service_name, version, exc)
         return None, updated_tokens

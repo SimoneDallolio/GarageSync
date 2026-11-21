@@ -15,8 +15,8 @@ SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False) # Cr
 
 def get_db() -> Generator[Session, None, None]: #generatore Python che produce un'istanza di sqlalchemy.orm.Session
     """Fornisce una sessione DB per richiesta e la chiude in sicurezza."""
-    db = SessionLocal()
+    db = SessionLocal() 
     try:
-        yield db
+        yield db #ritorna usa sessione del database per la richiesta corrente
     finally:
         db.close()

@@ -61,13 +61,13 @@ class UserPreferencesUpdate(BaseModel):
 class UserOut(BaseModel):
     """Rappresentazione pubblica di un utente, senza password. e chiavi segrete. Usato nelle risposte GET /users e GET /users/me."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True) # per leggere direttamente dagli oggetti ORM SQLAlchemy.
 
     id: int
     email: EmailStr
     full_name: str
     created_at: datetime
-    google_tokens: str | None = Field(default=None, exclude=True)
+    google_tokens: str | None = Field(default=None, exclude=True) #field exclude=True per non esporre i token OAuth2 nelle risposte API, default=None per evitare errori se il campo è assente
     google_access_token: str | None = Field(default=None, exclude=True)
     google_refresh_token: str | None = Field(default=None, exclude=True)
     is_google_connected: bool = False
@@ -104,7 +104,7 @@ class UserOut(BaseModel):
         self.is_calendar_connected = bool(has_tokens and has_calendar_scope)
         self.is_google_connected = self.is_calendar_connected
         self.has_google_calendar = self.is_calendar_connected
-        return self
+        return self #restituisce l'oggetto aggiornato con i campi calcolati
 
 
 # Alias per retrocompatibilità e convenzione
