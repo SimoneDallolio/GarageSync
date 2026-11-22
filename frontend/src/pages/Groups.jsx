@@ -18,10 +18,12 @@ export default function Groups({ selectedGroupId }) {
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
   const [groupForMember, setGroupForMember] = useState(null);
   const [groupToDelete, setGroupToDelete] = useState(null);
+  const [groupToLeave, setGroupToLeave] = useState(null);
   const [activeGroupId, setActiveGroupId] = useState(null);
   const [groupName, setGroupName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -73,10 +75,12 @@ export default function Groups({ selectedGroupId }) {
   const close = () => {
     setModal(null);
     setIsDeleteModalOpen(false);
+    setIsLeaveModalOpen(false);
     setIsAddVehicleModalOpen(false);
     setIsAddMemberModalOpen(false);
     setGroupForMember(null);
     setGroupToDelete(null);
+    setGroupToLeave(null);
     setActiveGroupId(null);
     setError("");
   };
@@ -100,6 +104,7 @@ export default function Groups({ selectedGroupId }) {
   };
   const member = (group) => group.members.find((item) => item.user_id === user?.id);
   const admin = (group) => member(group)?.role?.toUpperCase() === "ADMIN";
+  const isMember = (group) => member(group)?.role?.toUpperCase() === "MEMBER";
   const isDriver = (group) => member(group)?.role?.toUpperCase() === "DRIVER";
   const canAdd = (group) => admin(group);
   const canRemove = (group) => admin(group);
@@ -197,6 +202,20 @@ export default function Groups({ selectedGroupId }) {
                         title="Elimina gruppo"
                       >
                         Elimina Gruppo
+                      </button>
+                    )}
+
+                    {isMember(group) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupToLeave(group);
+                          setIsLeaveModalOpen(true);
+                        }}
+                        className="inline-flex h-[38px] items-center rounded-full border border-red-200 bg-red-50/60 px-4 text-[13px] font-medium text-red-700 shadow-xs transition hover:bg-red-100/80"
+                        title="Abbandona gruppo"
+                      >
+                        Abbandona gruppo
                       </button>
                     )}
                   </div>
@@ -366,6 +385,47 @@ export default function Groups({ selectedGroupId }) {
           )
         }
       />
+
+      {/* Modale Abbandona Gruppo (per ruolo MEMBER) */}
+      {isLeaveModalOpen && groupToLeave && (
+        <Modal title="Abbandona Gruppo" onClose={close}>
+          {error && (
+            <p className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+            </p>
+          )}
+
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-slate-600">
+              Sei sicuro di voler abbandonare il gruppo <strong>{groupToLeave.name}</strong>? Non avrai più accesso ai veicoli condivisi del gruppo.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={close}
+                className="rounded-xl border border-slate-200 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() =>
+                  run(
+                    () => groupsApi.removeMember(groupToLeave.id, user.id),
+                    "Impossibile abbandonare il gruppo.",
+                    `Hai abbandonato il gruppo "${groupToLeave.name}".`
+                  )
+                }
+                className="rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {saving ? "Abbandono in corso…" : "Conferma Abbandono"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Modale Aggiungi Veicolo al Gruppo */}
       <AddVehicleToGroupModal

@@ -32,7 +32,7 @@ INVITE_CODE_LENGTH = 8
 
 
 def generate_temporary_password(length: int = 10) -> str:
-    """Genera una password alfanumerica sicura con almeno un maiuscolo, un minuscolo e un numero."""
+    """Genera una password alfanumerica sicura con almeno un maiuscolo, un minuscolo e un numero. usato per creare nuovi account utente con password provvisoria."""
     if length < 3:
         raise ValueError("La lunghezza minima per la password è 3.")
     chars = [
@@ -89,7 +89,7 @@ def get_membership_or_403(db: Session, group_id: int, user_id: int) -> GroupMemb
 
 
 def generate_invite_code(db: Session) -> str:
-    """Genera un codice casuale non ancora assegnato a un gruppo."""
+    """Genera un codice casuale non ancora assegnato a un gruppo. usato per la creazione di nuovi gruppi."""
     for _ in range(20):
         code = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_CODE_LENGTH))
         exists = db.scalar(select(Group.id).where(Group.invite_code == code))
@@ -102,12 +102,7 @@ def generate_invite_code(db: Session) -> str:
 
 
 @router.post("/{group_id}/vehicles/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT)
-def assign_personal_vehicle_to_group(
-    group_id: int,
-    vehicle_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> Response:
+def assign_personal_vehicle_to_group(group_id: int,vehicle_id: int,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> Response:
     """Associa un veicolo personale dell'utente al gruppo indicato.
 
     Risponde con 204. Richiede ADMIN o `can_add_vehicle` nel gruppo e accetta
@@ -140,12 +135,7 @@ def assign_personal_vehicle_to_group(
 
 
 @router.delete("/{group_id}/vehicles/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_vehicle_from_group(
-    group_id: int,
-    vehicle_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> Response:
+def remove_vehicle_from_group(group_id: int,vehicle_id: int,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> Response:
     """Disassocia un veicolo dal gruppo senza cancellare il relativo record.
 
     Risponde con 204; richiede ADMIN o `can_remove_vehicle`. Il veicolo viene
@@ -180,7 +170,7 @@ def create_group(payload: GroupCreate, db: Session = Depends(get_db), current_us
             detail="Gli account autista non sono abilitati alla creazione di nuovi gruppi.",
         )
 
-    group = Group(name=payload.name, invite_code=generate_invite_code(db))
+    group = Group(name=payload.name, invite_code=generate_invite_code(db)) # crea il gruppo con codice invito univoco
     group.member_associations.append(
         GroupMember(
             user_id=current_user.id,
@@ -256,22 +246,15 @@ def get_group(group_id: int, db: Session = Depends(get_db), current_user: User =
     Risponde con 200 per i membri, 403 per utenti esterni, 404 se il gruppo non
     esiste e 401 senza sessione valida.
     """
-    get_membership_or_403(db, group_id, current_user.id)
-    group = db.scalar(group_query().where(Group.id == group_id))
+    get_membership_or_403(db, group_id, current_user.id) #controllo di appartenenza al gruppo
+    group = db.scalar(group_query().where(Group.id == group_id)) # recupera il gruppo
     if group is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gruppo non trovato.")
     return serialize_group(group)
 
 
 @router.get("/{group_id}/available-drivers", response_model=list[AvailableDriverOut])
-def get_available_drivers(
-    group_id: int,
-    start_time: str | None = None,
-    end_time: str | None = None,
-    exclude_booking_id: int | None = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> list[AvailableDriverOut]:
+def get_available_drivers(group_id: int,start_time: str | None = None,end_time: str | None = None,exclude_booking_id: int | None = None,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> list[AvailableDriverOut]:
     """Restituisce esclusivamente gli utenti con ruolo DRIVER del gruppo con indicazione di disponibilità.
 
     Se start_time ed end_time sono forniti, verifica cross-gruppo se l'autista ha già altri turni assegnati.
@@ -282,7 +265,7 @@ def get_available_drivers(
     # Membri con ruolo DRIVER del gruppo
     driver_members = db.scalars(
         select(GroupMember)
-        .options(selectinload(GroupMember.user))
+        .options(selectinload(GroupMember.user)) # carica i dati dell'utente associato per evitare query N+1
         .where(
             GroupMember.group_id == group_id,
             GroupMember.role == GroupRole.DRIVER,
@@ -310,7 +293,7 @@ def get_available_drivers(
     # Trova eventuali prenotazioni in conflitto cross-gruppo
     busy_driver_ids = set()
     if parsed_start and parsed_end and parsed_end > parsed_start:
-        conflict_stmt = select(Booking.driver_id).where(
+        conflict_stmt = select(Booking.driver_id).where( #ricerca autisti occupati in altri turni
             Booking.driver_id.in_(driver_ids),
             parsed_start < Booking.end_time,
             parsed_end > Booking.start_time,
@@ -318,7 +301,7 @@ def get_available_drivers(
         )
         busy_driver_ids = set(db.scalars(conflict_stmt).all())
 
-    for m in driver_members:
+    for m in driver_members: #scorre tutti gli autisti e crea un oggetto AvailableDriverOut con lo stato di disponibilità
         u = m.user
         if not u:
             continue
@@ -336,17 +319,8 @@ def get_available_drivers(
     return results
 
 
-@router.post(
-    "/{group_id}/members",
-    response_model=GroupMemberAddResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def add_group_member(
-    group_id: int,
-    payload: GroupMemberCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> GroupMemberAddResponse:
+@router.post("/{group_id}/members", response_model=GroupMemberAddResponse, status_code=status.HTTP_201_CREATED)
+def add_group_member(group_id: int,payload: GroupMemberCreate,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> GroupMemberAddResponse:
     """Aggiunge un utente esistente al gruppo oppure ne crea uno nuovo con password provvisoria.
 
     Riservato esclusivamente all'ADMIN del gruppo. Nessuna email viene inviata.
@@ -373,11 +347,11 @@ def add_group_member(
                 detail="Questo utente è già membro del gruppo.",
             )
 
-        new_member = GroupMember(
+        new_member = GroupMember( # crea una nuova associazione al gruppo per l'utente esistente
             group_id=group_id,
             user_id=user.id,
             role=target_role,
-            can_add_vehicle=(target_role == GroupRole.MEMBER),
+            can_add_vehicle=(target_role == GroupRole.MEMBER), # true se l'admin lo fa entrare come member
             can_remove_vehicle=False,
             notify_on_booking=True,
         )
@@ -417,7 +391,7 @@ def add_group_member(
         can_create_groups=(target_role != GroupRole.DRIVER),
     )
     db.add(new_user)
-    db.flush()
+    db.flush() #invia INSERT senza fare commit per ottenere l'ID dell'utente appena creato
 
     new_member = GroupMember(
         group_id=group_id,
@@ -439,13 +413,7 @@ def add_group_member(
 
 
 @router.patch("/{group_id}/members/{user_id}", response_model=GroupMemberOut)
-def update_group_member(
-    group_id: int,
-    user_id: int,
-    payload: GroupMemberUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> GroupMemberOut:
+def update_group_member(group_id: int,user_id: int,payload: GroupMemberUpdate,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> GroupMemberOut:
     """Aggiorna ruolo e permessi granulari di un membro del gruppo.
 
     Risponde con 200; solo ADMIN può operare, quindi restituisce 403 per altri
@@ -457,14 +425,14 @@ def update_group_member(
     if member is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membro non trovato.")
 
-    updates = payload.model_dump(exclude_unset=True)
+    updates = payload.model_dump(exclude_unset=True) # esclude i campi non forniti nella richiesta
     if "role" in updates:
         new_role = GroupRole(updates.pop("role"))
-        member.role = new_role
-        sync_user_can_create_groups_on_role_change(db, user_id, new_role, group_id)
+        member.role = new_role 
+        sync_user_can_create_groups_on_role_change(db, user_id, new_role, group_id) # aggiorna dinamicamente user.can_create_groups al variare del ruolo in un gruppo
 
     for field, value in updates.items():
-        setattr(member, field, value)
+        setattr(member, field, value) # aggiorna i permessi granulari del membro
 
     db.commit()
     db.refresh(member, attribute_names=["user"])
@@ -472,12 +440,7 @@ def update_group_member(
 
 
 @router.delete("/{group_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_group_member(
-    group_id: int,
-    user_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> Response:
+def remove_group_member(group_id: int,user_id: int,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> Response:
     """Rimuove un membro o registra l'abbandono volontario dal gruppo.
 
     Risponde con 204; richiede ADMIN per rimuovere altri utenti, mentre ciascun
@@ -487,6 +450,7 @@ def remove_group_member(
     if not is_self_removal:
         require_group_admin(db, group_id, current_user.id)
     else:
+        # Se l'utente sta cercando di rimuovere sé stesso, verifica la sua partecipazione al gruppo
         get_membership_or_403(db, group_id, current_user.id)
 
     member = db.get(GroupMember, {"group_id": group_id, "user_id": user_id})
@@ -499,11 +463,7 @@ def remove_group_member(
 
 
 @router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(
-    group_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> Response:
+def delete_group(group_id: int,db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Response:
     """Elimina completamente un gruppo.
 
     Richiede autenticazione e ruolo ADMIN nel gruppo indicato.

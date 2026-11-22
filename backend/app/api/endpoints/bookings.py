@@ -70,12 +70,7 @@ def require_vehicle_access(db: Session, vehicle: Vehicle, user_id: int) -> None:
 
 
 @router.post("/", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
-def create_booking(
-    payload: BookingCreate,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> BookingOut:
+def create_booking(payload: BookingCreate,background_tasks: BackgroundTasks,db: Session = Depends(get_db),current_user: User = Depends(get_current_user)) -> BookingOut:
     """Crea una prenotazione futura senza sovrapposizioni su veicolo e autista.
 
     Risponde con 201; 400 per intervallo non valido o nel passato; 403 per DRIVER o senza accesso;
@@ -126,8 +121,9 @@ def create_booking(
     calendar_tokens = current_user.google_tokens if payload.sync_to_google_calendar else None
     token_owner = current_user
 
-    if not calendar_tokens and vehicle.group_id is not None:
-        if vehicle.owner_id:
+    #se chi ha fatto la prenotazione non ha token cerco token di chi possiede il veicolo per salvare l'evento sui calendari
+    if not calendar_tokens and vehicle.group_id is not None: # Se il veicolo appartiene a un gruppo e l'utente non ha token, prova a usare i token del proprietario del veicolo
+        if vehicle.owner_id: # Se il veicolo appartiene a un gruppo e ha un proprietario, prova a usare i token del proprietario    
             owner = db.get(User, vehicle.owner_id)
             if owner and owner.google_tokens:
                 calendar_tokens = owner.google_tokens
@@ -192,12 +188,7 @@ def create_booking(
 
 
 @router.get("/", response_model=list[BookingOut])
-def list_bookings(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    start_date: datetime | None = Query(default=None),
-    end_date: datetime | None = Query(default=None),
-) -> list[BookingOut]:
+def list_bookings(db: Session = Depends(get_db), current_user: User = Depends(get_current_user), start_date: datetime | None = Query(default=None), end_date: datetime | None = Query(default=None)) -> list[BookingOut]:
     """Elenca prenotazioni personali e di gruppo accessibili all'utente.
 
     Per i gruppi in cui l'utente ha ruolo DRIVER, restituisce esclusivamente
@@ -218,17 +209,17 @@ def list_bookings(
         select(GroupMember).where(GroupMember.user_id == current_user.id)
     ).all()
 
-    driver_group_ids = [m.group_id for m in user_memberships if m.role == GroupRole.DRIVER]
-    standard_group_ids = [m.group_id for m in user_memberships if m.role != GroupRole.DRIVER]
+    driver_group_ids = [m.group_id for m in user_memberships if m.role == GroupRole.DRIVER] # Gruppi in cui l'utente è DRIVER
+    standard_group_ids = [m.group_id for m in user_memberships if m.role != GroupRole.DRIVER] # Gruppi in cui l'utente è ADMIN o MEMBER
 
-    visibility_conditions = [
+    visibility_conditions = [ # lista di filtri SQL (condizioni WHERE) che serve a stabilire quali prenotazioni l'utente loggato ha il permesso di vedere
         Booking.user_id == current_user.id,
-        Booking.driver_id == current_user.id,
+        Booking.driver_id == current_user.id, 
     ]
     if standard_group_ids:
-        visibility_conditions.append(Vehicle.group_id.in_(standard_group_ids))
+        visibility_conditions.append(Vehicle.group_id.in_(standard_group_ids)) # Se l'utente è ADMIN o MEMBER in un gruppo, può vedere tutte le prenotazioni dei veicoli di quel gruppo
 
-    query_conditions = [or_(*visibility_conditions)]
+    query_conditions = [or_(*visibility_conditions)] # Una prenotazione ti appartiene se è tua OPPURE la guidi tu OPPURE è di un tuo gruppo.
 
     if start_date is not None:
         query_conditions.append(Booking.end_time > start_date)
@@ -238,18 +229,14 @@ def list_bookings(
     bookings = db.scalars(
         booking_query()
         .join(Booking.vehicle)
-        .where(and_(*query_conditions))
+        .where(and_(*query_conditions)) # Applica i filtri di visibilità e intervallo temporale
         .order_by(Booking.start_time)
     ).all()
     return [serialize_booking(booking) for booking in bookings]
 
 
 @router.get("/vehicle/{vehicle_id}", response_model=list[BookingOut])
-def list_vehicle_bookings(
-    vehicle_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> list[BookingOut]:
+def list_vehicle_bookings( vehicle_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[BookingOut]:
     """Restituisce il calendario di un singolo veicolo accessibile.
 
     Se l'utente ha ruolo DRIVER nel gruppo del veicolo, vede solo i propri turni.
@@ -274,12 +261,7 @@ def list_vehicle_bookings(
 
 @router.patch("/{booking_id}", response_model=BookingOut)
 @router.put("/{booking_id}", response_model=BookingOut)
-def update_booking(
-    booking_id: int,
-    payload: BookingUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> BookingOut:
+def update_booking( booking_id: int, payload: BookingUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> BookingOut:
     """Modifica una prenotazione esistente (veicolo, orari o autista).
 
     Autorizzazioni centralizzate: ADMIN gestisce tutte le prenotazioni del gruppo,
@@ -317,9 +299,7 @@ def update_booking(
     validate_driver_assignment(db, target_vehicle, new_driver_id)
 
     # Controllo sovrapposizioni escludendo la prenotazione corrente
-    check_booking_conflicts(
-        db, new_vehicle_id, new_driver_id, new_start, new_end, exclude_booking_id=booking.id
-    )
+    check_booking_conflicts(db, new_vehicle_id, new_driver_id, new_start, new_end, exclude_booking_id=booking.id)
 
     booking.vehicle_id = new_vehicle_id
     booking.driver_id = new_driver_id
@@ -363,11 +343,7 @@ def update_booking(
 
 
 @router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_booking(
-    booking_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> Response:
+def delete_booking(  booking_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Response:
     """Elimina una prenotazione. ADMIN gestisce tutto il gruppo, MEMBER solo le proprie."""
     booking = get_booking_or_404(db, booking_id)
 

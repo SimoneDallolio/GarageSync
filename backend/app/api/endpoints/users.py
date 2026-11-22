@@ -18,19 +18,13 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("/me/preferences", response_model=UserPreferencesUpdate)
-def get_user_preferences(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> dict[str, bool]:
+def get_user_preferences(current_user: Annotated[User, Depends(get_current_user)]) -> dict[str, bool]:
     """Restituisce le preferenze di notifica dell'utente autenticato."""
     return {"email_notifications_enabled": bool(current_user.email_notifications_enabled)}
 
 
 @router.patch("/me/preferences", response_model=UserOut)
-def update_user_preferences(
-    payload: UserPreferencesUpdate,
-    db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
+def update_user_preferences(payload: UserPreferencesUpdate,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User, Depends(get_current_user)]) -> User:
     """Consente all'utente di attivare o disattivare le notifiche email per le prenotazioni."""
     current_user.email_notifications_enabled = payload.email_notifications_enabled
     db.add(current_user)
@@ -45,11 +39,7 @@ def update_user_preferences(
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-def delete_current_user_account(
-    response: Response,
-    db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> None:
+def delete_current_user_account(response: Response,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User, Depends(get_current_user)]) -> None:
     """Elimina definitivamente l'account dell'utente autenticato.
 
     Regole di business:
@@ -63,9 +53,7 @@ def delete_current_user_account(
     logger.info("Richiesta eliminazione account | user_id=%s email=%s", current_user.id, current_user.email)
 
     # 1. Recupera tutte le associazioni a gruppi dell'utente
-    user_memberships = db.scalars(
-        select(GroupMember).where(GroupMember.user_id == current_user.id)
-    ).all()
+    user_memberships = db.scalars(select(GroupMember).where(GroupMember.user_id == current_user.id)).all()
 
     groups_to_delete: list[Group] = []
 

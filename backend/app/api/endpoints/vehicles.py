@@ -82,12 +82,7 @@ def can_access_vehicle(db: Session, vehicle: Vehicle, user_id: int) -> bool:
     return vehicle.group_id is not None and get_group_membership(db, vehicle.group_id, user_id) is not None
 
 
-def can_manage_group_vehicle(
-    db: Session,
-    vehicle: Vehicle,
-    user_id: int,
-    permission: str | None = None,
-) -> bool:
+def can_manage_group_vehicle(db: Session,vehicle: Vehicle, user_id: int,permission: str | None = None) -> bool:
     """Verifica ruolo ADMIN o uno specifico permesso sul gruppo del veicolo."""
     if vehicle.group_id is None:
         return False
@@ -188,7 +183,7 @@ def list_accessible_vehicles(db: Session = Depends(get_db), current_user: User =
         db.scalars(
             select(Vehicle)
             .where(
-                or_(
+                or_( # or_ per includere veicoli personali e veicoli dei gruppi dell'utente
                     Vehicle.owner_id == current_user.id,
                     Vehicle.group_id.in_(member_group_ids),
                 )
@@ -235,12 +230,7 @@ def get_vehicle(vehicle_id: int, db: Session = Depends(get_db), current_user: Us
 
 @router.patch("/{vehicle_id}", response_model=VehicleOut)
 @router.put("/{vehicle_id}", response_model=VehicleOut)
-def update_vehicle(
-    vehicle_id: int,
-    payload: VehicleUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> VehicleOut:
+def update_vehicle( vehicle_id: int, payload: VehicleUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> VehicleOut:
     """Modifica dati, targa o posizione di un veicolo esistente.
 
     Risponde con 200; è consentito a proprietario personale o ADMIN del gruppo.
@@ -248,8 +238,8 @@ def update_vehicle(
     """
     vehicle = get_vehicle_or_404(db, vehicle_id)
     is_owner = vehicle.owner_id == current_user.id
-    updates = payload.model_dump(exclude_unset=True)
-    if "group_id" in updates and updates["group_id"] is not None:
+    updates = payload.model_dump(exclude_unset=True) # esclude i campi non forniti nella richiesta
+    if "group_id" in updates and updates["group_id"] is not None: # Blocca l'assegnazione di un veicolo personale a un gruppo tramite questo endpoint
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Per assegnare un veicolo a un gruppo usa l'endpoint del gruppo.",

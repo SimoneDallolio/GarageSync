@@ -22,11 +22,7 @@ router = APIRouter(tags=["telemetry"])
 
 
 @router.post("/telemetry", status_code=status.HTTP_200_OK)
-async def ingest_telemetry(
-    payload: TelemetryIngestPayload,
-    x_device_key: str | None = Header(default=None, alias="X-Device-Key"),
-    db: Session = Depends(get_db),
-) -> dict:
+async def ingest_telemetry(payload: TelemetryIngestPayload, x_device_key: str | None = Header(default=None, alias="X-Device-Key"), db: Session = Depends(get_db)) -> dict:
     """Riceve le coordinate GPS dal dispositivo/tracker remoto previa autenticazione X-Device-Key."""
     if not x_device_key:
         raise HTTPException(
@@ -69,12 +65,7 @@ async def ingest_telemetry(
 
 
 @router.get("/vehicles/{vehicle_id}/telemetry/stream")
-async def stream_vehicle_telemetry(
-    vehicle_id: int,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> StreamingResponse:
+async def stream_vehicle_telemetry( vehicle_id: int, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> StreamingResponse:
     """Restituisce uno stream Server-Sent Events (SSE) con gli aggiornamenti GPS del veicolo."""
     from app.api.endpoints.vehicles import get_vehicle_or_404, require_vehicle_access
 
