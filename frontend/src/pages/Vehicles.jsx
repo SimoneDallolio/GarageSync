@@ -7,7 +7,6 @@ import VehicleFormModal from "../components/modals/VehicleFormModal";
 import { INPUT_STYLE } from "../components/vehicleConstants";
 import { useAuth } from "../context/AuthContext";
 import {
-  bookingsApi,
   groupsApi,
   vehiclesApi,
 } from "../services/api";
@@ -35,12 +34,11 @@ export default function Vehicles() {
   const { user } = useAuth();
   const [groups, setGroups] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(null); //controlla quale modale è aperta: "create", "edit", "location" o "delete"
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [vehicleForm, setVehicleForm] = useState(EMPTY_VEHICLE);
   const [locationDraft, setLocationDraft] = useState({
@@ -49,18 +47,17 @@ export default function Vehicles() {
     location_name: "",
   });
 
+  //scarica insieme gruppi e veicoli con Promise.all
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [groupsResponse, vehiclesResponse, bookingsResponse] = await Promise.all([
+      const [groupsResponse, vehiclesResponse] = await Promise.all([
         groupsApi.list(),
         vehiclesApi.list(),
-        bookingsApi.list(),
       ]);
       setGroups(groupsResponse.data);
       setVehicles(vehiclesResponse.data);
-      setBookings(bookingsResponse.data);
     } catch (requestError) {
       setError(requestError.response?.data?.detail || "Impossibile caricare i veicoli.");
     } finally {
@@ -72,6 +69,8 @@ export default function Vehicles() {
     loadData();
   }, [loadData]);
 
+  //trasforma l'array groups in una Mappa per accesso rapido tramite ID, utile per verificare i permessi dell'utente sui veicoli di gruppo
+  //riduce a O(1) il tempo di accesso ai gruppi invece di O(n) con .find()
   const groupsById = useMemo(
     () => new Map(groups.map((group) => [group.id, group])),
     [groups],
@@ -83,6 +82,7 @@ export default function Vehicles() {
     setError("");
   };
 
+  //controlla se l'utente può modificare o eliminare un veicolo in base ai permessi RBAC e alla proprietà owner_id del veicolo
   const isGroupAdmin = (vehicle) => {
     if (!vehicle.group_id) return false;
     const membership = groupsById.get(vehicle.group_id)?.members.find(
@@ -91,6 +91,7 @@ export default function Vehicles() {
     return membership?.role?.toUpperCase() === "ADMIN";
   };
 
+  //verifica se l'utente è DRIVER nel grupppo del veicolo, in tal caso non può modificare o eliminare il veicolo
   const isVehicleDriver = (vehicle) => {
     if (!vehicle.group_id) return user?.can_create_groups === false;
     const membership = groupsById.get(vehicle.group_id)?.members.find(
@@ -99,18 +100,21 @@ export default function Vehicles() {
     return membership?.role?.toUpperCase() === "DRIVER";
   };
 
+  //true solo se non sei DRIVER e sei ADMIN
   const canEditVehicle = (vehicle) => {
     if (isVehicleDriver(vehicle)) return false;
     if (vehicle.group_id) return isGroupAdmin(vehicle);
     return vehicle.owner_id === user?.id && user?.can_create_groups !== false;
   };
-
+ 
+  //true solo se non sei DRIVER e sei ADMIN
   const canDelete = (vehicle) => {
     if (isVehicleDriver(vehicle)) return false;
     if (vehicle.group_id) return isGroupAdmin(vehicle);
     return vehicle.owner_id === user?.id && user?.can_create_groups !== false;
   };
 
+  //decide se mostrare pulsante aggiungi in base ai permessi dell'utente
   const canAddVehicle = useMemo(() => {
     if (user?.can_create_groups === false) return false;
     const hasAdminGroup = groups.some((g) =>
@@ -119,12 +123,14 @@ export default function Vehicles() {
     return hasAdminGroup || user?.can_create_groups !== false;
   }, [user, groups]);
 
+  //apre la modale di creazione e resetta il form
   const openCreate = () => {
     setVehicleForm(EMPTY_VEHICLE);
     setModal("create");
     setError("");
   };
 
+  //apre la modale di modifica e popola il form con i dati del veicolo selezionato
   const openEdit = (vehicle) => {
     setSelectedVehicle(vehicle);
     setVehicleForm({
@@ -148,6 +154,7 @@ export default function Vehicles() {
     setError("");
   };
 
+  //apre la modale di aggiornamento posizione e popola il form con i dati del veicolo selezionato
   const openLocation = (vehicle) => {
     setSelectedVehicle(vehicle);
     setLocationDraft({
@@ -159,6 +166,8 @@ export default function Vehicles() {
     setError("");
   };
 
+  //aggiorna l'assegnazione del veicolo al gruppo, se necessario. Se il veicolo è già assegnato al gruppo corretto, non fa nulla. 
+  // Se il veicolo è assegnato a un altro gruppo, lo rimuove prima di assegnarlo al nuovo gruppo.
   const updateGroupAssignment = async (vehicle, nextGroupId) => {
     const currentGroupId = vehicle.group_id || null;
     if (currentGroupId === nextGroupId) return;
@@ -173,6 +182,7 @@ export default function Vehicles() {
     }
   };
 
+  //gestisce l'invio del form di creazione o modifica veicolo, con validazioni e chiamate API.
   const submitVehicle = async (event) => {
     event.preventDefault();
     setSaving(true);
@@ -306,15 +316,11 @@ export default function Vehicles() {
 
       {loading && <p className="text-sm text-slate-500">Caricamento veicoli…</p>}
 
+      {/* Messaggio di stato vuoto*/}
       {!loading && vehicles.length === 0 && (
         <div className="rounded-[20px] border border-slate-200 bg-white p-6 text-center shadow-xs">
           <p className="font-semibold text-garage-primary">Nessun veicolo registrato</p>
           <p className="mt-1 text-[13.5px] text-[#5F666D]">Nessun veicolo disponibile nel garage.</p>
-          {canAddVehicle && (
-            <button className="mt-4 inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white transition hover:bg-garage-primaryHover" onClick={openCreate} type="button">
-              Aggiungi Veicolo
-            </button>
-          )}
         </div>
       )}
 
@@ -324,6 +330,7 @@ export default function Vehicles() {
           const group = vehicle.group_id ? groupsById.get(vehicle.group_id) : null;
           const canEdit = canEditVehicle(vehicle);
           const canDel = canDelete(vehicle);
+          {/* ritorna un oggetto VehicleCard a cui vengono passati i dati del veicolo e le funzioni di callback */}
           return (
             <VehicleCard
               key={vehicle.id}
@@ -344,11 +351,13 @@ export default function Vehicles() {
         })}
       </section>
 
+      {/* modale unica dinamica */}
       {modal && (
         <Modal
           onClose={closeModal}
           title={modal === "create" ? "Aggiungi veicolo" : modal === "edit" ? "Modifica veicolo" : modal === "location" ? "Aggiorna posizione" : "Elimina veicolo"}
           footer={
+            /* cambia titolo, contenuto e pulsanti del footer */
             (modal === "create" || modal === "edit") ? (
               <div className="flex items-center justify-end gap-3">
                 <button

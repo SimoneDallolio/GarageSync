@@ -7,7 +7,7 @@ import { bookingsApi, groupsApi } from "../../services/api";
 
 const PERSONAL_GROUP_KEY = "personal";
 
-function toLocalISOString(date) {
+function toLocalISOString(date) { // Converte un oggetto Date in una stringa ISO locale senza fuso orario (per input datetime-local)
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
     date.getHours()

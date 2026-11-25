@@ -3,7 +3,7 @@ import axios from "axios";
 // Vite inoltra /api al backend in sviluppo; withCredentials invia il cookie JWT HttpOnly.
 const api = axios.create({
   baseURL: "/api/v1",
-  withCredentials: true,
+  withCredentials: true, // Invia cookie JWT HttpOnly ad ogni richiesta
   headers: { "Content-Type": "application/json" },
 });
 

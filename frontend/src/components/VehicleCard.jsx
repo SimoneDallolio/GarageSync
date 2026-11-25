@@ -42,7 +42,7 @@ export default function VehicleCard({
     if (!vehicle.id) return;
 
     const streamUrl = `/api/v1/vehicles/${vehicle.id}/telemetry/stream`;
-    const eventSource = new EventSource(streamUrl, { withCredentials: true });
+    const eventSource = new EventSource(streamUrl, { withCredentials: true }); // Invia cookie di sessione HttpOnly per autenticazione
 
     eventSource.onmessage = (event) => {
       try {
@@ -71,6 +71,7 @@ export default function VehicleCard({
 
   return (
     <article className="space-y-4 overflow-hidden rounded-[20px] border border-slate-200 bg-white p-6 shadow-xs transition hover:shadow-sm">
+      {/* Intestazione: mostra icona, marca/modello, targa e gruppo */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-slate-100 text-garage-accent">
@@ -95,6 +96,7 @@ export default function VehicleCard({
         </div>
       </div>
 
+      {/* Mappa del veicolo: mostra posizione attuale o fallback */}
       <VehicleMap
         latitude={telemetry.latitude}
         licensePlate={vehicle.license_plate}
@@ -103,6 +105,7 @@ export default function VehicleCard({
         vehicleType={vehicle.vehicle_type}
       />
 
+      {/* Stato del veicolo: disponibile, prenotato o occupato, live gps, ora ultimo aggiornamento */}
       <div className="flex flex-wrap items-center gap-2">
         {vehicle.is_available ? (
           <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
@@ -131,7 +134,8 @@ export default function VehicleCard({
           </span>
         )}
       </div>
-
+      
+      {/* Dettagli e specifiche del veicolo */}
       <div className="rounded-[12px] border border-slate-100 bg-slate-50/80 p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-garage-primary">
@@ -183,10 +187,11 @@ export default function VehicleCard({
         </div>
       </div>
 
-      <div className="mt-4 flex w-full flex-col gap-2 sm:flex-row">
+      {/* Azioni: Aggiorna posizione, Modifica, Elimina */}
+      <div className="mt-4 flex w-full flex-col gap-2">
         {canEdit && (
           <button
-            className="inline-flex h-[38px] flex-1 items-center justify-center rounded-full border border-garage-accent px-4 text-[13px] font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50"
+            className="inline-flex h-[38px] w-full items-center justify-center rounded-full border border-garage-accent px-4 text-[13px] font-medium whitespace-nowrap text-garage-accent transition hover:bg-sky-50"
             onClick={() => onOpenLocation(vehicle)}
             type="button"
           >
@@ -194,10 +199,10 @@ export default function VehicleCard({
           </button>
         )}
         {(canEdit || canDelete) && (
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full gap-2">
             {canEdit && (
               <button
-                className="inline-flex h-[38px] w-full items-center justify-center rounded-full border border-slate-200 px-4 text-[13px] font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+                className="inline-flex h-[38px] flex-1 items-center justify-center rounded-full border border-slate-200 px-4 text-[13px] font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50"
                 onClick={() => onOpenEdit(vehicle)}
                 type="button"
               >
@@ -206,8 +211,8 @@ export default function VehicleCard({
             )}
             {canDelete && (
               <button
-                className="inline-flex h-[38px] w-full items-center justify-center rounded-full border border-red-200 px-4 text-[13px] font-medium whitespace-nowrap text-red-600 transition hover:bg-red-50 sm:w-auto"
-                onClick={() => onOpenDelete(vehicle)}
+                className="inline-flex h-[38px] flex-1 items-center justify-center rounded-full border border-red-200 px-4 text-[13px] font-medium whitespace-nowrap text-red-600 transition hover:bg-red-50"
+                onClick={() => (vehicle)}
                 type="button"
               >
                 Elimina

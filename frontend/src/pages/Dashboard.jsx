@@ -10,29 +10,31 @@ import Profile from "./Profile";
 import Vehicles from "./Vehicles";
 
 export default function Dashboard() {
-  const { refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState("home");
-  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const { refreshUser } = useAuth();                            //memorizza l'utente autenticato
+  const [activeTab, setActiveTab] = useState("home");           //memorizza quale sezione stai guardando
+  const [selectedGroupId, setSelectedGroupId] = useState(null); //memorizza il gruppo selezionato
 
-  // Al cambio di vista (tab), rinfresca lo stato dell'utente corrente (es. permessi can_create_groups)
+  // Serve a mantenere allineati i permessi dell'utente in tempo reale
   useEffect(() => {
     refreshUser();
   }, [activeTab, refreshUser]);
 
+  // Funzione per navigare tra le schede e selezionare un gruppo specifico, se necessario
   const navigateFromHome = (tab, groupId = null) => {
     setSelectedGroupId(groupId);
     setActiveTab(tab);
   };
 
+  //operatore ternario a cascata
   const page =
     activeTab === "home" ? (
-      <Home onNavigate={navigateFromHome} />
+      <Home onNavigate={navigateFromHome} /> 
     ) : activeTab === "profile" ? (
-      <Profile />
+      <Profile /> 
     ) : activeTab === "groups" ? (
       <Groups selectedGroupId={selectedGroupId} />
     ) : activeTab === "vehicles" ? (
-      <Vehicles />
+      <Vehicles /> 
     ) : (
       <Calendar onNavigate={navigateFromHome} />
     );
@@ -52,8 +54,8 @@ export default function Dashboard() {
       </header>
 
       {/* Contenuto Principale con margine sinistro su schermi md: */}
-      <div className={`pb-20 md:pb-0 md:pl-64 ${activeTab === "calendar" ? "lg:h-screen lg:overflow-hidden" : ""}`}>
-        <div className={`w-full p-4 sm:p-6 ${activeTab === "calendar" ? "lg:h-full lg:flex lg:flex-col lg:p-6" : ""}`}>
+      <div className={`pb-20 md:pb-0 md:pl-64 ${activeTab === "calendar" ? "lg:h-screen lg:overflow-hidden" : ""}`}>  {/*eccezione per il calendario, blocca altezza all'intera schermata */}
+        <div className={`w-full p-4 sm:p-6 ${activeTab === "calendar" ? "lg:h-full lg:flex lg:flex-col lg:p-6" : ""}`}>  
           {page}
         </div>
       </div>

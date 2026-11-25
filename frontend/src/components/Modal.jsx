@@ -43,6 +43,7 @@ export default function Modal({
     };
   }, []);
 
+  // Contenuto del modale con overlay e layout a colonna
   const modalContent = (
     <div
       aria-modal="true"

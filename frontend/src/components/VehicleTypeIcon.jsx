@@ -1,5 +1,6 @@
-import { Bike, Car, Truck } from "lucide-react";
+import { Bike, Car, Truck } from "lucide-react"; //imoporta le icone dei veicoli da lucide-react
 
+/// Configurazione dei tipi di veicolo con etichetta, icona e classe badge
 export const VEHICLE_TYPE_CONFIG = {
   auto: {
     label: "Auto",
@@ -18,6 +19,7 @@ export const VEHICLE_TYPE_CONFIG = {
   },
 };
 
+// Componente per visualizzare l'icona del tipo di veicolo con etichetta e badge
 export default function VehicleTypeIcon({
   type = "auto",
   className = "h-5 w-5",

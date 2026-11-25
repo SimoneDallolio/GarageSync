@@ -58,7 +58,7 @@ export default function AddMemberModal({
         const response = await groupsApi.addMember(group.id, {
           email: email.trim().toLowerCase(),
           role,
-          create_new_account: false,
+          create_new_account: false, //richiesta backend per aggiungere un membro esistente senza creare un nuovo account
         });
 
         onSuccess(`Membro "${response.data.member.full_name}" aggiunto con successo al gruppo.`);
@@ -129,6 +129,7 @@ export default function AddMemberModal({
           </button>
         }
       >
+        {/* Messaggio di conferma dell'account creato con successo */}
         <div className="space-y-4">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
             <div className="flex items-center gap-2 text-emerald-800">

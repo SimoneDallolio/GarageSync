@@ -12,7 +12,7 @@ import { groupsApi } from "../services/api";
  * @param {string|number|null} selectedDriverId - ID autista attualmente selezionato
  * @param {function} setSelectedDriverId - Setter per resettare l'autista se diventa non disponibile
  */
-export function useAvailableDrivers({
+export function useAvailableDrivers({ //riceve un oggetto con le proprietà isOpen, groupId, startTime, endTime, excludeBookingId, selectedDriverId e setSelectedDriverId
   isOpen,
   groupId,
   startTime,
@@ -24,7 +24,7 @@ export function useAvailableDrivers({
   const [drivers, setDrivers] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  useEffect(() => { // Effettua la chiamata API per ottenere gli autisti disponibili quando la modale è aperta e il gruppo è selezionato
     if (!isOpen || !groupId) {
       setDrivers([]);
       return;
@@ -73,7 +73,7 @@ export function useAvailableDrivers({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, groupId, startTime, endTime, excludeBookingId]);
+  }, [isOpen, groupId, startTime, endTime, excludeBookingId]); //lista dipendenze 
 
   return { drivers, loading };
 }

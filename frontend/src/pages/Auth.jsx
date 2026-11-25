@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { authApi } from "../services/api";
 
+// Componente per visualizzare l'icona dell'occhio, che indica se la password è visibile o nascosta.
 function EyeIcon({ visible }) {
   return visible ? "◉" : "○";
 }
@@ -30,21 +31,23 @@ export default function Auth({ onAuthenticated }) {
 
   //USESTATE = quando un dato cambia e vogliamo che l'interfaccia si aggiorni da sola a schermo
 
-  const [mode, setMode] = useState("login"); // "login" oppure "register"
-  const [form, setForm] = useState({ fullName: "", email: "", password: "" }); // Dati scritti nei campi
-  const [showPassword, setShowPassword] = useState(false); // true/false per mostrare la password
-  const [error, setError] = useState("");         // Eventuale messaggio di errore in rosso
-  const [message, setMessage] = useState("");     // Messaggio di successo in blu
-  const [loading, setLoading] = useState(false);  // true/false mentre aspetta il backend
+  const [mode, setMode] = useState("login");                                    // "login" oppure "register"
+  const [form, setForm] = useState({ fullName: "", email: "", password: "" });  // Dati scritti nei campi
+  const [showPassword, setShowPassword] = useState(false);                      // true/false per mostrare la password
+  const [error, setError] = useState("");                                       // Eventuale messaggio di errore in rosso
+  const [message, setMessage] = useState("");                                   // Messaggio di successo in blu
+  const [loading, setLoading] = useState(false);                                // true/false mentre aspetta il backend
 
   const isRegister = mode === "register";
 
+  //cambia modalita, resetta errori e messaggi
   const changeMode = (nextMode) => {
     setMode(nextMode);
     setError("");
     setMessage("");
   };
 
+  //funzione curried (funzione che restituisce un'altra funzione)
   const updateField = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
   const getApiError = (apiError) => {
@@ -53,6 +56,7 @@ export default function Auth({ onAuthenticated }) {
     return "Non è stato possibile completare la richiesta. Riprova.";
   };
 
+  //funzione che scatta all'invio del form
   const handleSubmit = async (event) => {
     event.preventDefault(); //evita di ricaricare in automatico la pagina quando si preme invio sul form
     setError("");
@@ -68,15 +72,17 @@ export default function Auth({ onAuthenticated }) {
       } else { //se in schemata login
         await authApi.login({ email: form.email, password: form.password });
         const { data: user } = await authApi.currentUser(); //chiede al backend i dati dell'utente loggato
-        onAuthenticated(user); //passa i dati dell'utente loggato al componente genitore (App.jsx) per aggiornare l'interfaccia
+        onAuthenticated(user);                              //passa user al genitore tramite la prop onAuthenticated
       }
     } catch (apiError) {
-      setError(getApiError(apiError));
+      setError(getApiError(apiError)); //mostra eventuali errori nel box rosso sopra il form
     } finally {
       setLoading(false);
     }
   };
 
+  //layout grafico della pagina di autenticazione, con due schede (login e registrazione) e un form per inserire i dati. 
+  // Mostra messaggi di errore o successo in base alle azioni dell'utente.
   return (
   <main className="grid min-h-screen place-items-center bg-[#F2F2F2] p-4 sm:p-6">
     {/* Contenitore principale della Card: usa un layout a griglia con altezza minima fissa (620px) per evitare ridimensionamenti */}

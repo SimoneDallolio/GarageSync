@@ -10,14 +10,13 @@ export default function VehicleFormModal({
   saving,
   onSubmit,
   onChange,
-  onCancel,
 }) {
-  const [copiedKey, setCopiedKey] = useState(false);
-  const isEdit = mode === "edit";
-  const canChangeGroup = !isEdit || selectedVehicle?.owner_id === userId;
-  const updateField = (field) => (event) => onChange(field, event.target.value);
+  const [copiedKey, setCopiedKey] = useState(false); // Stato locale per gestire il feedback di copia della chiave API
+  const isEdit = mode === "edit"; // Determina se il modale è in modalità modifica o creazione
+  const canChangeGroup = !isEdit || selectedVehicle?.owner_id === userId; // Controlla se l'utente può modificare il gruppo del veicolo (solo se è il proprietario o in creazione)
+  const updateField = (field) => (event) => onChange(field, event.target.value); // Funzione per aggiornare i campi del form, delegando al callback onChange passato come prop
 
-  const handleCopyKey = () => {
+  const handleCopyKey = () => { // Funzione per copiare la chiave API del dispositivo negli appunti e mostrare un feedback temporaneo
     if (selectedVehicle?.device_api_key) {
       navigator.clipboard.writeText(selectedVehicle.device_api_key);
       setCopiedKey(true);
@@ -27,6 +26,7 @@ export default function VehicleFormModal({
 
   return (
     <form id="vehicle-form" className="space-y-4" onSubmit={onSubmit}>
+      {/* Sezione Marca, Modello, Targa e Tipo Veicolo */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input autoFocus className={INPUT_STYLE} onChange={updateField("brand")} placeholder="Marca" required value={vehicleForm.brand} />
         <input className={INPUT_STYLE} onChange={updateField("model")} placeholder="Modello" required value={vehicleForm.model} />
@@ -41,6 +41,7 @@ export default function VehicleFormModal({
         </select>
       </div>
 
+      {/* Sezione Carburante, Tipologia Gomme, Revisione e Gruppo */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">Tipo Carburante</label>
@@ -79,6 +80,7 @@ export default function VehicleFormModal({
         </div>
       </div>
 
+      {/* Sezione Permessi ZTL / Accessi */}
       <div>
         <label className="mb-1 block text-xs font-semibold text-slate-700">Permessi ZTL / Accessi (separati da virgola)</label>
         <input className={INPUT_STYLE} onChange={updateField("permissions")} placeholder="Es. ZTL Centro, Park Saffi, Area C" type="text" value={vehicleForm.permissions} />
@@ -102,7 +104,7 @@ export default function VehicleFormModal({
           <input
             className={INPUT_STYLE}
             onChange={updateField("device_uid")}
-            placeholder="Es. TRACKER-KIA-01 (lascia vuoto per disattivare)"
+            placeholder="lascia vuoto per disattivare il collegamento"
             type="text"
             value={vehicleForm.device_uid || ""}
           />

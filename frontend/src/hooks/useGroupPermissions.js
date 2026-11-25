@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 export function useGroupPermissions(groups = []) {
   const { user } = useAuth();
 
+  // Mappa dei gruppi per accesso rapido tramite ID
   const groupsById = useMemo(() => {
     return new Map((groups || []).map((g) => [g.id, g]));
   }, [groups]);

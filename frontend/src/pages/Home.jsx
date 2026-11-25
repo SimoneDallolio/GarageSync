@@ -7,9 +7,13 @@ import { useAuth } from "../context/AuthContext";
 import { useGroupPermissions } from "../hooks/useGroupPermissions";
 import { bookingsApi, groupsApi, vehiclesApi } from "../services/api";
 
+//usato per svuotare il form dopo il salvataggio del veicolo
 const EMPTY_VEHICLE = { brand: "", model: "", license_plate: "", vehicle_type: "auto", notes: "", group_id: "" };
+
+//stringa riusabile per dare lo stesso stile a imput e select delle modali
 const fieldStyle = "h-11 min-h-[40px] w-full rounded-[10px] border border-slate-200 px-3.5 text-sm outline-none transition focus:border-garage-accent focus:ring-2 focus:ring-garage-accent/15";
 
+//mini componente per mostrare uno stato vuoto con titolo, descrizione e eventuali azioni (bottone)
 function EmptyState({ title, description, children }) {
   return <div className="rounded-[12px] border border-slate-200 bg-white p-6 text-center shadow-xs"><p className="font-semibold text-garage-primary">{title}</p><p className="mt-1 text-[13.5px] text-[#5F666D]">{description}</p>{children}</div>;
 }
@@ -21,23 +25,24 @@ export default function Home({ onNavigate }) {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(null); // può essere "createGroup", "joinGroup", "vehicle" o null
   const [groupName, setGroupName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [vehicle, setVehicle] = useState(EMPTY_VEHICLE);
   const [saving, setSaving] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [copiedCode, setCopiedCode] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState(null); //contine l'oggetto del gruppo selezionato per la modale dei dettagli
+  const [copiedCode, setCopiedCode] = useState(""); //contine il codice invito copiato per mostrare il messaggio "copiato" per 1,8 secondi
 
-  const { canCreateGroups, hasAdminGroups } = useGroupPermissions(groups);
+  const { canCreateGroups, hasAdminGroups } = useGroupPermissions(groups); //calcolo permessi, ricava 2 booleani per mostrare i bottoni +crea, +aggiungi
 
+  // Funzione per caricare i dati iniziali (gruppi, veicoli, prenotazioni) e aggiornare lo stato dell'utente
   const loadData = async () => {
     setLoading(true); setError("");
     try {
-      const [groupsResponse, vehiclesResponse, bookingsResponse] = await Promise.all([
+      const [groupsResponse, vehiclesResponse, bookingsResponse] = await Promise.all([ //esegue 3 chiamate parrallele HTTP
         groupsApi.list(),
         vehiclesApi.list(),
-        bookingsApi.list().catch(() => ({ data: [] })),
+        bookingsApi.list().catch(() => ({ data: [] })), //scarica le prenotazioni e se fallisce un array vuoto
         refreshUser(),
       ]);
       setGroups(groupsResponse.data);
@@ -50,6 +55,7 @@ export default function Home({ onNavigate }) {
     }
   };
 
+  // Effettua il caricamento dei dati al montaggio del componente e gestisce la pulizia in caso di smontaggio
   useEffect(() => {
     let isMounted = true;
     Promise.all([
@@ -74,13 +80,18 @@ export default function Home({ onNavigate }) {
       isMounted = false;
     };
   }, []);
+
   const closeModal = () => { setModal(null); setError(""); };
+
+  // Funzione per copiare il codice invito negli appunti e mostrare un messaggio temporaneo di conferma
   const copyInviteCode = async (event, code) => {
     event.stopPropagation();
     await navigator.clipboard.writeText(code);
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(""), 1800);
   };
+
+  // Funzione generica per eseguire azioni asincrone nelle modali, gestendo lo stato di salvataggio e gli errori
   const runAction = async (action, fallback) => { //esegue salvataggi nelle modali
     setSaving(true); setError("");
     try { await action(); closeModal(); await loadData(); }
@@ -108,13 +119,14 @@ export default function Home({ onNavigate }) {
         <div className="space-y-6 lg:col-span-8">
           {/* Sezione Gruppi */}
           <section className="rounded-[20px] border border-slate-200 bg-white p-6 lg:p-7 shadow-xs">
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">I Miei Gruppi</h2>
                 <p className="mt-1 text-[13.5px] text-[#5F666D] leading-relaxed">I gruppi a cui partecipi o che amministri</p>
               </div>
               {groups.length > 0 && canCreateGroups && (
                 <button
+                  type="button"
                   onClick={() => setModal("createGroup")}
                   className="inline-flex h-[38px] items-center rounded-full bg-garage-primary px-4 text-[13px] font-medium text-white shadow-xs transition hover:bg-garage-primaryHover"
                 >
@@ -123,49 +135,61 @@ export default function Home({ onNavigate }) {
               )}
             </div>
 
+            {/* Stato di caricamento, elenco gruppi o stato vuoto */}
             {loading ? (
               <p className="text-xs text-slate-400">Caricamento gruppi…</p>
             ) : groups.length ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {groups.map((group) => {
-                  const ownMembership = group.members.find((member) => member.user_id === user?.id);
-                  const isAdmin = ownMembership?.role?.toLowerCase() === "admin";
-                  return (
-                    <article
-                      key={group.id}
-                      onClick={() => setSelectedGroup(group)}
-                      className="group cursor-pointer rounded-[12px] border border-slate-200 bg-slate-50/60 p-5 transition hover:border-slate-300 hover:bg-slate-50"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-bold text-slate-800 group-hover:text-garage-primary">{group.name}</p>
-                            {isAdmin && (
-                              <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
-                                Admin
-                              </span>
-                            )}
+              <>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {groups.map((group) => {
+                    const ownMembership = group.members.find((member) => member.user_id === user?.id);
+                    const isAdmin = ownMembership?.role?.toLowerCase() === "admin";
+                    return (
+                      <article
+                        key={group.id}
+                        onClick={() => setSelectedGroup(group)}
+                        className="group cursor-pointer rounded-[12px] border border-slate-200 bg-slate-50/60 p-5 transition hover:border-slate-300 hover:bg-slate-50"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-bold text-slate-800 group-hover:text-garage-primary">{group.name}</p>
+                              {isAdmin && (
+                                <span className="rounded-full bg-[#E9F5F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#286B52]">
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {group.members.length} {group.members.length === 1 ? "membro" : "membri"}
+                            </p>
                           </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {group.members.length} {group.members.length === 1 ? "membro" : "membri"}
-                          </p>
+                          <span className="text-slate-400 transition group-hover:translate-x-0.5">›</span>
                         </div>
-                        <span className="text-slate-400 transition group-hover:translate-x-0.5">›</span>
-                      </div>
-                      <div className="mt-3.5 flex items-center justify-between rounded-[10px] bg-white px-3.5 py-2.5 border border-slate-200/80">
-                        <span className="font-mono text-[11px] text-slate-600">Codice: {group.invite_code}</span>
-                        <button
-                          type="button"
-                          onClick={(event) => copyInviteCode(event, group.invite_code)}
-                          className="text-[11px] font-bold text-garage-accent hover:underline"
-                        >
-                          {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+                        <div className="mt-3.5 flex items-center justify-between rounded-[10px] bg-white px-3.5 py-2.5 border border-slate-200/80">
+                          <span className="font-mono text-[11px] text-slate-600">Codice: {group.invite_code}</span>
+                          <button
+                            type="button"
+                            onClick={(event) => copyInviteCode(event, group.invite_code)}
+                            className="text-[11px] font-bold text-garage-accent hover:underline"
+                          >
+                            {copiedCode === group.invite_code ? "Copiato!" : "Copia"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setModal("joinGroup")}
+                    className="text-xs font-bold text-garage-accent hover:underline"
+                  >
+                    Hai un codice invito? Unisciti a un gruppo →
+                  </button>
+                </div>
+              </>
             ) : (
               <EmptyState title="Non fai ancora parte di un gruppo" description="Partecipa a un gruppo per condividere veicoli o usa un codice invito.">
                 <div className="mt-4 flex flex-wrap justify-center gap-3">
@@ -257,6 +281,7 @@ export default function Home({ onNavigate }) {
               </button>
             </div>
 
+            {/* Logica per filtrare e ordinare le prenotazioni future, mostrando un messaggio se non ci sono prenotazioni attive o future */}
             {(() => {
               const now = new Date();
               const upcomingBookings = bookings

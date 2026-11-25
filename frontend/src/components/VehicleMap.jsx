@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { divIcon } from "leaflet";
+
+// voglio creare un'icona personalizzata per il marker del veicolo
+import { renderToStaticMarkup } from "react-dom/server"; 
+import { divIcon } from "leaflet"; 
+
 import {
   MapContainer,
   Marker,
@@ -13,6 +16,7 @@ import VehicleTypeIcon from "./VehicleTypeIcon";
 
 const DEFAULT_CENTER = [41.9028, 12.4964];
 
+//crea un segnaposto personalizzato ritornando una icona leaflet
 function createVehicleMarkerIcon(vehicleType = "auto") {
   const iconMarkup = renderToStaticMarkup(
     <VehicleTypeIcon type={vehicleType} className="h-4 w-4 text-white" />
@@ -35,9 +39,11 @@ function hasCoordinates(latitude, longitude) {
     && Number.isFinite(Number(longitude));
 }
 
+// Componente per sincronizzare la vista della mappa con le coordinate e lo zoom forniti
 function MapViewport({ position, zoom }) {
   const map = useMap();
 
+  // Disabilita il prefisso di attribuzione di Leaflet (ad esempio "Leaflet | © OpenStreetMap contributors")
   useEffect(() => {
     if (map.attributionControl) {
       map.attributionControl.setPrefix(false);
@@ -52,6 +58,7 @@ function MapViewport({ position, zoom }) {
   return null;
 }
 
+// Componente per gestire il click sulla mappa e restituire le coordinate selezionate al componente padre
 function MapClickHandler({ onLocationSelect }) {
   useMapEvents({
     click(event) {
@@ -64,6 +71,7 @@ function MapClickHandler({ onLocationSelect }) {
   return null;
 }
 
+//carica le immagini delle tiles della mappa da OpenStreetMap
 function MapTiles() {
   return (
     <TileLayer
@@ -97,7 +105,7 @@ export default function VehicleMap({
   }
 
   const position = [Number(latitude), Number(longitude)];
-  return (
+  return ( //restituisce un contenitore con la mappa
     <div className={`relative z-0 ${height} overflow-hidden rounded-2xl border border-slate-200`}>
       <MapContainer
         center={position}

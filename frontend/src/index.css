@@ -10,10 +10,10 @@
 
 /* Effetto Mappa Chiara / Apple Maps: desaturata, luminosa e morbida per i tasselli OSM */
 .leaflet-tile-pane {
-  filter: saturate(0.65) brightness(1.03) contrast(0.95);
+  filter: saturate(0.65) brightness(1.03) contrast(0.95); /*mappa desaturata*/
 }
 
-.leaflet-control-attribution {
+.leaflet-control-attribution { /*per nascondere il più possibile la scritta OpenStreetMap*/
   font-size: 9px !important;
   line-height: 1.2 !important;
   color: #64748B !important;
@@ -25,7 +25,7 @@
   margin: 0 !important;
 }
 
-.leaflet-control-attribution a {
+.leaflet-control-attribution a { /*link openstreetmap colorato*/
   color: #2474A6 !important;
   text-decoration: none !important;
 }
@@ -34,6 +34,7 @@
   text-decoration: underline !important;
 }
 
+/* Regole di base */
 @layer base {
   body {
     @apply m-0 bg-[#F2F2F2] font-sans text-[#0D0D0D] antialiased;

@@ -25,6 +25,7 @@ const VEHICLE_PALETTES = [
   { bg: "#dc2626", border: "#b91c1c", text: "#ffffff", badgeBg: "#fef2f2", badgeText: "#991b1b", dot: "bg-red-600" },
 ];
 
+// Funzione per ottenere un colore deterministico per un veicolo in base al suo ID e alla lista dei veicoli
 function getVehicleColor(vehicleId, vehiclesList = []) {
   if (!vehicleId) return VEHICLE_PALETTES[0];
   const idx = vehiclesList.findIndex((v) => v.id === vehicleId);
@@ -35,6 +36,7 @@ function getVehicleColor(vehicleId, vehiclesList = []) {
   return VEHICLE_PALETTES[colorIndex];
 }
 
+// Funzione per formattare le date in formato leggibile
 function formatDateTime(isoString) {
   if (!isoString) return "";
   const d = new Date(isoString);
@@ -48,6 +50,7 @@ function formatDateTime(isoString) {
   });
 }
 
+// Funzione per convertire una data in formato locale ISO (senza secondi e millisecondi)
 function toLocalISOString(date) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
@@ -55,6 +58,7 @@ function toLocalISOString(date) {
   )}:${pad(date.getMinutes())}`;
 }
 
+// Componente principale della pagina Calendario
 export default function Calendar({ onNavigate }) {
   const { user, isCalendarConnected, refreshUser } = useAuth();
   const isCalConnected = Boolean(user?.is_calendar_connected ?? isCalendarConnected);
@@ -73,7 +77,7 @@ export default function Calendar({ onNavigate }) {
   const [isDesktop, setIsDesktop] = useState(
     typeof window !== "undefined" ? window.innerWidth >= 1024 : false
   );
-
+  // Aggiorna lo stato isDesktop quando la finestra cambia dimensione
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
     const handleMediaChange = (e) => setIsDesktop(e.matches);
@@ -125,6 +129,7 @@ export default function Calendar({ onNavigate }) {
     }
   };
 
+  // Effettua lo scambio del code OAuth di Google Calendar se presente nell'URL
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
@@ -133,7 +138,7 @@ export default function Calendar({ onNavigate }) {
       if (exchangeExecuted.current) return;
       exchangeExecuted.current = true;
 
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname); //pulisce il code nell'url senza ricaricare la pagina
 
       authApi
         .exchangeGoogleCode(code)
@@ -154,6 +159,7 @@ export default function Calendar({ onNavigate }) {
     }
   }, []);
 
+  // Funzione per avviare il collegamento con Google Calendar
   const handleConnectGoogle = async () => {
     try {
       const res = await authApi.getGoogleConnectUrl();
@@ -284,6 +290,7 @@ export default function Calendar({ onNavigate }) {
     });
   }, [filteredBookings, vehicles, user?.id]);
 
+  // Render personalizzato del contenuto dell'evento
   const renderEventContent = (eventInfo) => {
     const { extendedProps } = eventInfo.event;
     const hasGoogleSync = extendedProps.hasGoogleSync;
@@ -510,6 +517,7 @@ export default function Calendar({ onNavigate }) {
             </button>
           </div>
 
+          
           <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
           {(() => {
             const now = new Date();

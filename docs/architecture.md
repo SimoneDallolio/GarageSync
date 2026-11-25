@@ -35,7 +35,28 @@ GarageSync adotta un'architettura client-server disaccoppiata in cui il frontend
 
 ---
 
-## 1. Architettura del Backend
+## 1. Motivazioni delle Scelte Tecnologiche (Trade-Off Architetturali)
+
+In fase di progettazione, sono state valutate e confrontate diverse alternative tecnologiche per ciascun livello del sistema:
+
+### Database: PostgreSQL vs NoSQL (MongoDB) vs SQLite
+- **Perché PostgreSQL:** Il dominio di GarageSync si fonda su forti vincoli relazionali e integrità referenziale (`Utenti <-> Gruppi <-> Membri <-> Veicoli <-> Prenotazioni`). PostgreSQL garantisce consistenza ACID nativa, supporto per vincoli complessi e gestione affidabile della concorrenza multi-utente.
+- **Perché non MongoDB / NoSQL:** Un database a documenti NoSQL avrebbe richiesto di gestire manualmente a livello applicativo l'integrità dei dati, i controlli sui vincoli di unicità (es. targhe, codici invito) e la prevenzione dei conflitti temporali, con alto rischio di disallineamento.
+- **Perché non SQLite in produzione:** SQLite è stato impiegato unicamente per rapidi test di prototipazione locale. In un'architettura multi-container con scritture concorrenti su prenotazioni e telemetria GPS in tempo reale, SQLite presenta limiti di lock a livello di intero file database (`database is locked`), mentre PostgreSQL gestisce concorrenza a grana fine a livello di riga.
+
+### Backend: FastAPI & Python vs Node.js / Express
+- **Documentazione OpenAPI e Swagger UI automatica:** FastAPI genera nativamente lo standard OpenAPI e l'interfaccia interattiva `/docs` a partire dal codice e dai modelli Pydantic, semplificando il collaudo e l'ispezione delle API.
+- **Validazione tipizzata con Pydantic:** I payload in ingresso e i dati di uscita sono validati a livello di tipo prima di entrare nella logica di business, azzerando errori da dati mancanti o malformati.
+- **Ecosistema asincrono ASGI:** Grazie a Uvicorn e Starlette, FastAPI combina la sintassi pulita di Python con prestazioni di I/O asincrono competitive, ideali per lo streaming Server-Sent Events (SSE) e la gestione di Background Tasks.
+
+### Frontend: React (SPA) con Vite vs Server-Side Rendering (Jinja2)
+- **Disaccoppiamento Backend/Frontend:** L'architettura separa nettamente il backend (API stateless REST/SSE) dal frontend (Single Page Application reattiva).
+- **Perché non Jinja2 (SSR monolitico):** Jinja2 impone il ricaricamento dell'intera pagina HTML a ogni interazione, rendendo l'esperienza utente frammentata e ostacolando funzionalità interattive avanzate (come il calendario interattivo FullCalendar, la mappa Leaflet con posizionamento dinamico e l'ascolto dello stream SSE di telemetria senza refresh).
+- **Esperienza utente fluida:** Con React e Vite, il client scarica l'interfaccia statica una sola volta e dialoga asincronamente con il backend tramite chiamate JSON (`axios`), aggiornando solo i componenti interessati nel Virtual DOM.
+
+---
+
+## 2. Architettura del Backend
 
 Il backend e implementato con FastAPI su Python 3.11 ed e progettato secondo il pattern a livelli (API Endpoints, Domain Models, Pydantic Schemas, Business Services e Core Settings):
 
@@ -50,7 +71,7 @@ Il backend e implementato con FastAPI su Python 3.11 ed e progettato secondo il 
 
 ---
 
-## 2. Architettura del Frontend
+## 3. Architettura del Frontend
 
 Il frontend e una Single Page Application (SPA) realizzata con React 18 e pacchettizzata tramite Vite:
 
@@ -69,7 +90,7 @@ Il frontend e una Single Page Application (SPA) realizzata con React 18 e pacche
 
 ---
 
-## 3. Struttura del Repository
+## 4. Struttura del Repository
 
 L'organizzazione dei file e delle cartelle all'interno del progetto e la seguente:
 
