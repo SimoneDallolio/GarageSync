@@ -15,35 +15,36 @@ import time
 import urllib.error
 import urllib.request
 
-# Percorso circolare/ad anello attorno a Modena (centro storico, viali e tangenziale)
 WAYPOINTS = [
-    (44.6471, 10.9252),  # Piazza Grande / Duomo di Modena
-    (44.6485, 10.9298),  # Corso Martiri della Libertà
-    (44.6521, 10.9345),  # Largo Garibaldi
-    (44.6558, 10.9320),  # Viale Caduti in Guerra
-    (44.6582, 10.9265),  # Stazione FS di Modena
-    (44.6545, 10.9180),  # Parco Novi Sad / Foro Boario
-    (44.6492, 10.9125),  # Viale Berengario
-    (44.6430, 10.9155),  # Piazzale Risorgimento
-    (44.6415, 10.9210),  # Viale delle Rimembranze
-    (44.6440, 10.9250),  # Rientro verso il centro
+    (44.628779, 10.947439),
+    (44.628135, 10.947721),
+    (44.627667, 10.947996),
+    (44.627384, 10.947488),
+    (44.627891, 10.946606),
+    (44.628879, 10.944677),
+    (44.629528, 10.942986),
+    (44.630537, 10.941595),
+    (44.629404, 10.940442),
+    (44.627701, 10.940380),
+    (44.627163, 10.938222),
+    (44.626698, 10.935983),
+    (44.626536, 10.934508),
+    (44.624125, 10.932270),
+    (44.624119, 10.930560),
+    (44.624185, 10.928125),
+    (44.624262, 10.926064),
+    (44.624239, 10.924796),
+    (44.624749, 10.921128),
+    (44.624914, 10.919632),
+    (44.625294, 10.916628),
+    (44.626052, 10.913442),
+    (44.626240, 10.913023),
+    (44.626676, 10.910863),
+    (44.627514, 10.908108),
+    (44.627575, 10.907884),
+    (44.627444, 10.906937),
+    (44.624450, 10.904349),
 ]
-
-
-def interpolate_points(points: list[tuple[float, float]], steps_between: int = 4) -> list[tuple[float, float]]:
-    """Genera una traiettoria fluida con punti intermedi tra i waypoint."""
-    route: list[tuple[float, float]] = []
-    num_points = len(points)
-    for i in range(num_points):
-        lat1, lon1 = points[i]
-        lat2, lon2 = points[(i + 1) % num_points]
-        for step in range(steps_between):
-            ratio = step / float(steps_between)
-            curr_lat = lat1 + (lat2 - lat1) * ratio
-            curr_lon = lon1 + (lon2 - lon1) * ratio
-            route.append((round(curr_lat, 6), round(curr_lon, 6)))
-    return route
-
 
 def is_enter_pressed() -> bool:
     """Verifica non bloccante per pressione tasto su stdin (supporta Windows e POSIX)."""
@@ -127,13 +128,12 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    route = interpolate_points(WAYPOINTS, steps_between=5)
-    total_steps = len(route)
+    total_steps = len(WAYPOINTS)
     index = 0
     paused = False
 
     print("=" * 65)
-    print(" 🚗 GarageSync GPS Simulator")
+    print("GarageSync GPS Simulator")
     print(f" • Dispositivo:   {args.device_uid}")
     print(f" • Endpoint:      {args.url}/telemetry")
     print(f" • Intervallo:    {args.interval} secondi")
@@ -151,11 +151,11 @@ def main() -> None:
                 print(f"\n[INFO] Simulazione {status_str} (premi INVIO per alternare)...\n")
 
             if not paused:
-                lat, lon = route[index]
+                lat, lon = WAYPOINTS[index]
                 timestamp_str = time.strftime("%H:%M:%S")
                 success, response_msg = send_telemetry(args.url, args.device_uid, args.api_key, lat, lon)
 
-                icon = "📡 [TRASMESSO]" if success else " [ERRORE]"
+                icon = "[TRASMESSO]" if success else " [ERRORE]"
                 print(f"[{timestamp_str}] {icon} Step {index + 1}/{total_steps} -> lat: {lat:.6f}, lon: {lon:.6f} | Risposta: {response_msg}")
 
                 index = (index + 1) % total_steps
@@ -168,7 +168,7 @@ def main() -> None:
                 elapsed += step_sleep
                 if is_enter_pressed():
                     paused = not paused
-                    status_str = "⏸️ IN PAUSA" if paused else "▶️ ATTIVO (Ripresa trasmissione)"
+                    status_str = "IN PAUSA" if paused else "ATTIVO (Ripresa trasmissione)"
                     print(f"\n[INFO] Simulazione {status_str} (premi INVIO per alternare)...\n")
                     break
 
