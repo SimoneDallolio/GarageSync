@@ -212,7 +212,7 @@ export default function VehicleCard({
             {canDelete && (
               <button
                 className="inline-flex h-[38px] flex-1 items-center justify-center rounded-full border border-red-200 px-4 text-[13px] font-medium whitespace-nowrap text-red-600 transition hover:bg-red-50"
-                onClick={() => (vehicle)}
+                onClick={() => onOpenDelete(vehicle)}
                 type="button"
               >
                 Elimina
