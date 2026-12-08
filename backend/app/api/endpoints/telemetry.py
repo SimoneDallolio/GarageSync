@@ -87,7 +87,7 @@ async def stream_vehicle_telemetry( vehicle_id: int, request: Request, db: Sessi
                     yield f"data: {message}\n\n"
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
-        finally:
+        finally: # Rimuove la coda dal broker quando il client si disconnette, es. chiusura della connessione o timeout
             await telemetry_broker.unsubscribe(vehicle_id, queue)
 
     return StreamingResponse(

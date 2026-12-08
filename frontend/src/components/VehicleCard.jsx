@@ -41,11 +41,12 @@ export default function VehicleCard({
   useEffect(() => {
     if (!vehicle.id) return;
 
-    const streamUrl = `/api/v1/vehicles/${vehicle.id}/telemetry/stream`;
-    const eventSource = new EventSource(streamUrl, { withCredentials: true }); // Invia cookie di sessione HttpOnly per autenticazione
+    const streamUrl = `/api/v1/vehicles/${vehicle.id}/telemetry/stream`; // Endpoint SSE per la telemetria del veicolo
+    const eventSource = new EventSource(streamUrl, { withCredentials: true }); // Invia cookie di sessione HttpOnly per autenticazione con una get request SSE
+                                                                              // il server risponde con content-type: text/event-stream e mantiene la connessione aperta per inviare eventi in tempo reale
 
     eventSource.onmessage = (event) => {
-      try {
+      try { // Parsing dei dati SSE e aggiornamento dello stato locale
         const data = JSON.parse(event.data);
         setTelemetry({
           latitude: data.latitude,

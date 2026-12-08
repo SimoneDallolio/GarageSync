@@ -174,3 +174,13 @@ La documentazione dettagliata di ciascun modulo e consultabile nella cartella `d
    Specifiche dettagliate di tutte le variabili d'ambiente per il backend e i servizi di supporto.
 9. [Logging e Osservabilita con Stack PLG](docs/logging_plg.md)
    Architettura di raccolta log con Promtail, indicizzazione con Loki e dashboard di consultazione in Grafana.
+
+---
+
+### Dichiarazione uso di AI
+Dichiaro che per la realizzazione del presente progetto software mi sono avvalso dell'ausilio dei seguenti strumenti di Intelligenza Artificiale Generativa:
+- **Antigravity**: utilizzato come affiancamento per ricevere spiegazioni tecniche sul codice, suggerimenti mirati durante il coding e supporto nella fase di redesign grafico dell'interfaccia utente del frontend.
+
+L'architettura del software, l'implementazione della logica di business, la modellazione del database e le scelte progettuali (tra cui il sistema di telemetria live tramite SSE, la gestione dei permessi RBAC, i flussi di autenticazione JWT/OAuth 2.0 e l'infrastruttura di monitoring) rimangono interamente frutto del mio lavoro e della mia elaborazione originale.
+
+Dichiaro di aver compreso, verificato e testato personalmente ogni parte del codice integrato nel progetto, assumendomi la piena e personale responsabilità dell'opera presentata.
